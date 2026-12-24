@@ -20,18 +20,20 @@ export default function SummaryWidget({ editing, onHide }) {
     const { quotes } = useContext(PortfolioContext);
     const { rows, totals } = usePortfolioRows();
     const hidden = settings.hideBalances;
-    const priced = rows.filter((row) => row.price != null).length;
+    // Cash needs no quote, so the priced count covers investments only.
+    const investments = rows.filter((row) => row.kind !== "cash");
+    const priced = investments.filter((row) => row.price != null).length;
     return (
         <section
             className={`flex h-full items-center overflow-hidden rounded-xl border border-line bg-surface px-3 ${editing ? "widget-drag cursor-move ring-1 ring-accent/30" : ""}`}
         >
             <div className="grid w-full grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
-                <Stat label="Portfolio value" value={money(totals.value, { hidden })} sub={`${totals.positions} positions`} large />
+                <Stat label="Portfolio value" value={money(totals.value, { hidden })} sub={totals.cash ? `${totals.positions} positions · ${money(totals.cash, { hidden })} cash` : `${totals.positions} positions`} large />
                 <Stat label="Today" value={money(totals.day, { hidden, signed: true })} sub={percent(totals.dayPercent)} valueClass={tone(totals.day)} />
                 <Stat label="Total gain" value={money(totals.gain, { hidden, signed: true })} sub={percent(totals.gainPercent)} valueClass={tone(totals.gain)} />
                 <Stat
                     label="Quotes"
-                    value={rows.length === 0 ? "—" : `${priced}/${rows.length} priced`}
+                    value={investments.length === 0 ? "—" : `${priced}/${investments.length} priced`}
                     sub={Object.keys(quotes).length ? "Refreshes every minute" : "Waiting for prices"}
                 />
             </div>

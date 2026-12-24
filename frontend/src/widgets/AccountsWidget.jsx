@@ -1,6 +1,8 @@
 import React, { useContext, useState } from "react";
 import { Building2, ChevronDown, ChevronRight, Link2, RefreshCw, Unplug } from "lucide-react";
-import { disconnectBroker, startBrokerConnection } from "../api.js";
+import { disconnectBroker } from "../api.js";
+import { money } from "../lib/format.js";
+import { useSettings } from "../settings.jsx";
 import { PortfolioContext } from "../components/PortfolioContext.jsx";
 import { Button, IconButton, Switch, Widget } from "../components/ui/index.jsx";
 
@@ -9,6 +11,7 @@ import { Button, IconButton, Switch, Widget } from "../components/ui/index.jsx";
 // Each brokerage expands to its accounts, and each account can be switched off.
 export default function AccountsWidget({ editing, onHide }) {
     const { broker, connections, accounts, hiddenAccounts, toggleAccount, refreshBroker, removeConnection, connectBrokerage, connecting, connectError } = useContext(PortfolioContext);
+    const { settings } = useSettings();
     const [busy, setBusy] = useState(false);
     const [expanded, setExpanded] = useState({});
     const [error, setError] = useState(null);
@@ -91,7 +94,13 @@ export default function AccountsWidget({ editing, onHide }) {
                                                             {account.number && <span className="font-mono text-faint"> {account.number}</span>}
                                                         </div>
                                                         <div className="text-2xs text-muted">
-                                                            {[account.type, `${account.positions} ${account.positions === 1 ? "position" : "positions"}`].filter(Boolean).join(" · ")}
+                                                            {[
+                                                                account.type,
+                                                                `${account.positions} ${account.positions === 1 ? "position" : "positions"}`,
+                                                                account.cash ? `${money(account.cash, { hidden: settings.hideBalances })} cash` : null,
+                                                            ]
+                                                                .filter(Boolean)
+                                                                .join(" · ")}
                                                         </div>
                                                     </div>
                                                     <Switch checked={on} onChange={() => toggleAccount(account.id)} label={`Track ${account.name}`} />

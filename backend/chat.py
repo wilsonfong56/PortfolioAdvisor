@@ -96,7 +96,8 @@ def portfolio_summary(holdings):
     for holding in holdings[:MAX_HOLDINGS]:
         try:
             shares = float(holding.get("shares") or 0)
-            cost = float(holding["average_cost"]) if holding.get("average_cost") is not None else None
+            # Cash has no cost basis: counting it as "bought at $1" would dilute the gain percentage.
+            cost = float(holding["average_cost"]) if holding.get("average_cost") is not None and holding.get("kind") != "cash" else None
             multiplier = float(holding.get("multiplier") or 1)
             broker_price = float(holding["broker_price"]) if holding.get("broker_price") is not None else None
         except (TypeError, ValueError):
@@ -185,6 +186,9 @@ def describe_holdings(holdings):
         quantity = holding.get("shares")
         cost = holding.get("average_cost")
         source = str(holding.get("source", "manual"))[:40]
+        if holding.get("kind") == "cash":
+            lines.append(f"- Cash: ${quantity} uninvested ({source})")
+            continue
         unit = "contracts (premium per share; 100 shares each)" if holding.get("kind") == "option" else "shares"
         lines.append(f"- {name}: {quantity} {unit}, average cost {cost if cost is not None else 'unknown'} ({source})")
     return "\n".join(lines) or "(the user hasn't added any holdings yet)"

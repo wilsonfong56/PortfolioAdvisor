@@ -208,6 +208,30 @@ def holdings():
                     continue
                 positions.append(describe_position(position, label, institution, account_row["id"]))
                 account_row["positions"] += 1
+            # Uninvested cash isn't a position; it comes from the balances call, one row
+            # per currency. Counted as a "Cash" line worth $1 per dollar so totals match
+            # the brokerage. Only US dollars: other currencies would need conversion.
+            cash = 0.0
+            for balance in client.account_information.get_user_account_balance(account_id=account["id"], **user).body or []:
+                currency = ((balance.get("currency") or {}).get("code") or "USD").upper()
+                if currency == "USD" and balance.get("cash") is not None:
+                    cash += float(balance["cash"])
+            account_row["cash"] = round(cash, 2)
+            if abs(cash) >= 0.005:
+                positions.append(
+                    {
+                        "symbol": "Cash",
+                        "kind": "cash",
+                        "description": "Uninvested cash (USD)",
+                        "shares": round(cash, 2),
+                        "average_cost": 1.0,
+                        "broker_price": 1.0,
+                        "account": label,
+                        "account_id": account_row["id"],
+                        "institution": institution,
+                        "multiplier": 1,
+                    }
+                )
     except ApiException as error:
         return jsonify(error=f"SnapTrade: {snaptrade_error_message(error)}"), 502
     for connection in connections:

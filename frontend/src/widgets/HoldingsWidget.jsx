@@ -24,7 +24,7 @@ function columnSpecs(hidden) {
         },
         quantity: {
             sort: (row) => row.shares,
-            cell: (row) => (row.kind === "option" ? `${quantity(row.shares)} ct` : quantity(row.shares)),
+            cell: (row) => (row.shares == null ? "—" : row.kind === "option" ? `${quantity(row.shares)} ct` : quantity(row.shares)),
         },
         avgCost: {
             sort: (row) => row.average_cost,
@@ -357,9 +357,9 @@ export default function HoldingsWidget({ editing, onHide }) {
                                 {group.rows.map((row) => (
                                     <tr
                                         key={row.id}
-                                        onClick={() => update({ focusSymbol: row.chartSymbol })}
+                                        onClick={() => row.chartSymbol && update({ focusSymbol: row.chartSymbol })}
                                         className={`cursor-pointer border-b border-line/60 last:border-0 hover:bg-raised/60 ${
-                                            settings.focusSymbol === row.chartSymbol ? "bg-accent/5" : ""
+                                            row.chartSymbol && settings.focusSymbol === row.chartSymbol ? "bg-accent/5" : ""
                                         }`}
                                     >
                                         <td className={`px-3 ${cellPadding}`}>

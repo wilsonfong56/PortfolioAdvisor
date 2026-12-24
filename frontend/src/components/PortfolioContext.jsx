@@ -50,6 +50,7 @@ const isStockLike = (holding) => !holding.kind || STOCK_KINDS.includes(holding.k
 
 // "PLTR $210 Call" plus "Feb 19, 2027" for options; the ticker for everything else.
 export function describeHolding(holding) {
+    if (holding.kind === "cash") return { title: "Cash", subtitle: "Uninvested" };
     if (holding.kind !== "option") return { title: holding.symbol, subtitle: null };
     const type = holding.option_type === "PUT" ? "Put" : "Call";
     const strike = Number.isInteger(holding.strike) ? holding.strike : holding.strike?.toFixed(2);
