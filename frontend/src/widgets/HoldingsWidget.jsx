@@ -195,9 +195,9 @@ function SyncNotice() {
     );
 }
 
-export default function HoldingsWidget({ editing, onHide, onConnect }) {
+export default function HoldingsWidget({ editing, onHide }) {
     const { settings, update } = useSettings();
-    const { broker, loadDemoHoldings, removeManualHoldings } = useContext(PortfolioContext);
+    const { broker, loadDemoHoldings, removeManualHoldings, connectBrokerage, connecting, connectError } = useContext(PortfolioContext);
     const { rows } = usePortfolioRows();
     const navigate = useNavigate();
     const [adding, setAdding] = useState(false);
@@ -315,8 +315,8 @@ export default function HoldingsWidget({ editing, onHide, onConnect }) {
                 <Empty icon={Wallet} title="No holdings yet">
                     <div className="mt-2 flex flex-wrap justify-center gap-2">
                         {broker.available && (
-                            <Button size="sm" variant="primary" onClick={onConnect}>
-                                Connect a brokerage
+                            <Button size="sm" variant="primary" onClick={connectBrokerage} disabled={connecting}>
+                                {connecting ? "Opening SnapTrade…" : "Connect a brokerage"}
                             </Button>
                         )}
                         <Button size="sm" onClick={() => setAdding(true)}>

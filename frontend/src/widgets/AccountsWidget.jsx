@@ -7,13 +7,8 @@ import { Button, IconButton, Switch, Widget } from "../components/ui/index.jsx";
 // Brokerage connections through SnapTrade's Connection Portal. The portal sends the
 // visitor back to /app?broker=connected, and the dashboard refreshes the holdings.
 // Each brokerage expands to its accounts, and each account can be switched off.
-export async function connectBrokerage() {
-    const { url } = await startBrokerConnection();
-    window.location.assign(url);
-}
-
 export default function AccountsWidget({ editing, onHide }) {
-    const { broker, connections, accounts, hiddenAccounts, toggleAccount, refreshBroker, removeConnection } = useContext(PortfolioContext);
+    const { broker, connections, accounts, hiddenAccounts, toggleAccount, refreshBroker, removeConnection, connectBrokerage, connecting, connectError } = useContext(PortfolioContext);
     const [busy, setBusy] = useState(false);
     const [expanded, setExpanded] = useState({});
     const [error, setError] = useState(null);
@@ -36,8 +31,8 @@ export default function AccountsWidget({ editing, onHide }) {
             <IconButton label="Refresh holdings" onClick={refreshBroker} disabled={busy || broker.loading}>
                 <RefreshCw size={13} className={broker.loading ? "animate-spin" : ""} />
             </IconButton>
-            <Button size="sm" variant="ghost" onClick={() => run(connectBrokerage)} disabled={busy}>
-                <Link2 size={13} /> Add
+            <Button size="sm" variant="ghost" onClick={connectBrokerage} disabled={busy || connecting}>
+                <Link2 size={13} /> {connecting ? "Opening…" : "Add"}
             </Button>
         </>
     );
@@ -53,8 +48,8 @@ export default function AccountsWidget({ editing, onHide }) {
                             : "Robinhood, Fidelity, Schwab, Vanguard, E*TRADE, Webull and more through SnapTrade. Read-only: MarketMentor can't place trades. Pick \"Sandbox\" in the portal to try it with test data."}
                     </p>
                     {broker.available && (
-                        <Button variant="primary" onClick={() => run(connectBrokerage)} disabled={busy} className="self-start">
-                            <Link2 size={14} /> Connect brokerage
+                        <Button variant="primary" onClick={connectBrokerage} disabled={busy || connecting} className="self-start">
+                            <Link2 size={14} /> {connecting ? "Opening SnapTrade…" : "Connect brokerage"}
                         </Button>
                     )}
                 </div>
@@ -115,7 +110,7 @@ export default function AccountsWidget({ editing, onHide }) {
                     </li>
                 </ul>
             )}
-            {(error || broker.error) && <p className="px-3 pb-2 text-xs text-down">{error || broker.error}</p>}
+            {(error || connectError || broker.error) && <p className="px-3 pb-2 text-xs text-down">{error || connectError || broker.error}</p>}
         </Widget>
     );
 }

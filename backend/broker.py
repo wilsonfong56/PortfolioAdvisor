@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import uuid
+from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet, InvalidToken
 from flask import Blueprint, jsonify, request
@@ -82,6 +83,20 @@ def status():
     return jsonify(available=snaptrade_configured(), registered=credentials is not None)
 
 
+def return_origin():
+    """Where SnapTrade should send the visitor back to.
+
+    The page's own origin when it is this host or a local dev server (the Vite
+    proxy on :5173 forwards to :5050, so host_url alone points at the API port),
+    otherwise this host.
+    """
+    origin = (request.headers.get("Origin") or "").rstrip("/")
+    host = urlparse(origin).hostname
+    if origin and (urlparse(origin).netloc == request.host or host in ("localhost", "127.0.0.1")):
+        return origin
+    return request.host_url.rstrip("/")
+
+
 @broker_routes.post("/connect")
 def connect():
     """Return a SnapTrade Connection Portal URL; the portal sends the visitor back to /app."""
@@ -99,7 +114,7 @@ def connect():
         login = client.authentication.login_snap_trade_user(
             user_id=credentials["user_id"],
             user_secret=credentials["user_secret"],
-            custom_redirect=f"{request.host_url.rstrip('/')}/app?broker=connected",
+            custom_redirect=f"{return_origin()}/app?broker=connected",
             immediate_redirect=True,
             connection_type="read",
         )

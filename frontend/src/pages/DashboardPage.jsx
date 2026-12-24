@@ -3,11 +3,11 @@ import { useSearchParams } from "react-router-dom";
 import { Responsive, WidthProvider } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
-import { Check, LayoutGrid, Plus, RotateCcw } from "lucide-react";
+import { Check, CheckCircle2, Info, LayoutGrid, Plus, RotateCcw, X } from "lucide-react";
 import { PortfolioContext } from "../components/PortfolioContext.jsx";
 import { Button, MenuItem, MenuLabel, Popover } from "../components/ui/index.jsx";
 import { useSettings } from "../settings.jsx";
-import AccountsWidget, { connectBrokerage } from "../widgets/AccountsWidget.jsx";
+import AccountsWidget from "../widgets/AccountsWidget.jsx";
 import AllocationWidget from "../widgets/AllocationWidget.jsx";
 import AssistantWidget from "../widgets/AssistantWidget.jsx";
 import ChartWidget from "../widgets/ChartWidget.jsx";
@@ -62,7 +62,7 @@ function defaultLayouts(ids) {
 
 export default function DashboardPage() {
     const { settings, update, reset } = useSettings();
-    const { refreshBroker } = useContext(PortfolioContext);
+    const { finishConnect, connectResult, dismissConnectResult } = useContext(PortfolioContext);
     const [searchParams, setSearchParams] = useSearchParams();
     const [editing, setEditing] = useState(false);
     const hidden = settings.hiddenWidgets || [];
@@ -71,10 +71,10 @@ export default function DashboardPage() {
     // SnapTrade's Connection Portal returns here with ?broker=connected.
     useEffect(() => {
         if (searchParams.get("broker")) {
-            refreshBroker();
+            finishConnect();
             setSearchParams({}, { replace: true });
         }
-    }, [searchParams, setSearchParams, refreshBroker]);
+    }, [searchParams, setSearchParams, finishConnect]);
 
     // The saved layout, minus hidden widgets, plus defaults for any widget it lacks.
     const layouts = useMemo(() => {
@@ -144,6 +144,28 @@ export default function DashboardPage() {
                     </Button>
                 </div>
             </div>
+            {connectResult && (
+                <div
+                    role="status"
+                    className={`mx-1 mt-2 flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
+                        connectResult === "linked" ? "border-up/30 bg-up/10" : "border-line bg-raised"
+                    }`}
+                >
+                    {connectResult === "linked" ? (
+                        <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-up" />
+                    ) : (
+                        <Info size={16} className="mt-0.5 shrink-0 text-muted" />
+                    )}
+                    <span className="flex-1 text-fg">
+                        {connectResult === "linked"
+                            ? "Brokerage linked. Your holdings are below."
+                            : "No brokerage was linked. If you left SnapTrade before finishing, click Connect brokerage to try again."}
+                    </span>
+                    <button onClick={dismissConnectResult} aria-label="Dismiss" className="text-muted hover:text-fg">
+                        <X size={14} />
+                    </button>
+                </div>
+            )}
             <Grid
                 className={editing ? "editing" : ""}
                 layouts={layouts}
@@ -164,7 +186,7 @@ export default function DashboardPage() {
                     const Component = WIDGETS[id].component;
                     return (
                         <div key={id}>
-                            <Component editing={editing} onHide={() => hide(id)} onConnect={() => connectBrokerage().catch(() => {})} />
+                            <Component editing={editing} onHide={() => hide(id)} />
                         </div>
                     );
                 })}

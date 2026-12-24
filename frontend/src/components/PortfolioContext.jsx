@@ -1,5 +1,9 @@
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getBrokerHoldings, getBrokerStatus, getQuotes, removeBrokerConnection } from "../api.js";
+import { getBrokerHoldings, getBrokerStatus, getQuotes, removeBrokerConnection, startBrokerConnection } from "../api.js";
+
+// Set just before the visitor leaves for SnapTrade: how many brokerages were linked then,
+// so the dashboard can tell on return whether a new one was added.
+const CONNECT_STARTED_KEY = "marketmentor.connectStartedWith";
 
 // Holdings come from two places:
 //  - manual: typed in by the visitor, kept in this browser's localStorage
@@ -112,10 +116,45 @@ export const PortfolioProvider = ({ children }) => {
             setAccounts(result.accounts || []);
             setBroker({ ...status, loading: false, error: null });
             reconcileWithBroker(result.positions || []);
+            return result;
         } catch (error) {
             setBroker((previous) => ({ ...previous, loading: false, error: error.message }));
+            return null;
         }
     }, [reconcileWithBroker]);
+
+    // Opening SnapTrade takes a few seconds (the server registers the visitor first).
+    // `connecting` lets every Connect button show that, and repeat clicks are ignored,
+    // since each extra request would register another SnapTrade user.
+    const [connecting, setConnecting] = useState(false);
+    const [connectError, setConnectError] = useState(null);
+    const connectInFlight = useRef(false);
+    const connectBrokerage = useCallback(async () => {
+        if (connectInFlight.current) return;
+        connectInFlight.current = true;
+        setConnecting(true);
+        setConnectError(null);
+        try {
+            const { url } = await startBrokerConnection();
+            sessionStorage.setItem(CONNECT_STARTED_KEY, String(connections.length));
+            window.location.assign(url);
+        } catch (error) {
+            connectInFlight.current = false;
+            setConnecting(false);
+            setConnectError(error.message);
+        }
+    }, [connections.length]);
+
+    // Called when SnapTrade sends the visitor back: reload holdings and say what happened.
+    const [connectResult, setConnectResult] = useState(null);
+    const finishConnect = useCallback(async () => {
+        const startedWith = Number(sessionStorage.getItem(CONNECT_STARTED_KEY) ?? 0);
+        sessionStorage.removeItem(CONNECT_STARTED_KEY);
+        const result = await refreshBroker();
+        if (!result) return;
+        const linked = (result.connections || []).length > startedWith;
+        setConnectResult(linked ? "linked" : "not-linked");
+    }, [refreshBroker]);
 
     useEffect(() => {
         refreshBroker();
@@ -227,6 +266,12 @@ export const PortfolioProvider = ({ children }) => {
         syncNotice,
         dismissSyncNotice: () => setSyncNotice(null),
         refreshBroker,
+        connectBrokerage,
+        connecting,
+        connectError,
+        finishConnect,
+        connectResult,
+        dismissConnectResult: () => setConnectResult(null),
         removeConnection,
         addManualHolding,
         sellManualHolding,
