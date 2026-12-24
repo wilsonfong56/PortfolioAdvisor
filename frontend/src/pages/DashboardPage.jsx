@@ -1,13 +1,72 @@
-import React, { useContext, useEffect } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import BrokerPanel from "../components/BrokerPanel.jsx";
-import ChatInterface from "../components/ChatInterface.jsx";
-import Portfolio from "../components/Portfolio.jsx";
+import { Responsive, WidthProvider } from "react-grid-layout";
+import "react-grid-layout/css/styles.css";
+import "react-resizable/css/styles.css";
+import { Check, LayoutGrid, Plus, RotateCcw } from "lucide-react";
 import { PortfolioContext } from "../components/PortfolioContext.jsx";
+import { Button, MenuItem, MenuLabel, Popover } from "../components/ui/index.jsx";
+import { useSettings } from "../settings.jsx";
+import AccountsWidget, { connectBrokerage } from "../widgets/AccountsWidget.jsx";
+import AllocationWidget from "../widgets/AllocationWidget.jsx";
+import AssistantWidget from "../widgets/AssistantWidget.jsx";
+import ChartWidget from "../widgets/ChartWidget.jsx";
+import HoldingsWidget from "../widgets/HoldingsWidget.jsx";
+import IndicesWidget from "../widgets/IndicesWidget.jsx";
+import MoversWidget from "../widgets/MoversWidget.jsx";
+import NewsWidget from "../widgets/NewsWidget.jsx";
+import SentimentWidget from "../widgets/SentimentWidget.jsx";
+import SummaryWidget from "../widgets/SummaryWidget.jsx";
+import WatchlistWidget from "../widgets/WatchlistWidget.jsx";
 
-const DashboardPage = () => {
+const Grid = WidthProvider(Responsive);
+
+// Every widget the dashboard can show, with its default place on a 12-column grid
+// (x, y, w, h in grid cells; one row is ROW_HEIGHT pixels).
+const WIDGETS = {
+    summary: { label: "Summary", component: SummaryWidget, place: { x: 0, y: 0, w: 12, h: 3 }, min: { minW: 4, minH: 3 } },
+    holdings: { label: "Holdings", component: HoldingsWidget, place: { x: 0, y: 3, w: 8, h: 12 }, min: { minW: 4, minH: 5 } },
+    allocation: { label: "Allocation", component: AllocationWidget, place: { x: 8, y: 3, w: 4, h: 6 }, min: { minW: 3, minH: 5 } },
+    movers: { label: "Today's movers", component: MoversWidget, place: { x: 8, y: 9, w: 4, h: 6 }, min: { minW: 3, minH: 4 } },
+    chart: { label: "Chart", component: ChartWidget, place: { x: 0, y: 15, w: 8, h: 12 }, min: { minW: 4, minH: 7 } },
+    assistant: { label: "Assistant", component: AssistantWidget, place: { x: 8, y: 15, w: 4, h: 12 }, min: { minW: 3, minH: 7 } },
+    watchlist: { label: "Watchlist", component: WatchlistWidget, place: { x: 0, y: 27, w: 3, h: 9 }, min: { minW: 2, minH: 4 } },
+    news: { label: "News", component: NewsWidget, place: { x: 3, y: 27, w: 5, h: 9 }, min: { minW: 3, minH: 4 } },
+    accounts: { label: "Accounts", component: AccountsWidget, place: { x: 8, y: 27, w: 4, h: 9 }, min: { minW: 3, minH: 4 } },
+    sentiment: { label: "Fear & Greed", component: SentimentWidget, place: { x: 0, y: 36, w: 6, h: 6 }, min: { minW: 3, minH: 5 } },
+    indices: { label: "Indices", component: IndicesWidget, place: { x: 6, y: 36, w: 6, h: 4 }, min: { minW: 3, minH: 3 } },
+};
+const COLS = { lg: 12, md: 10, sm: 6, xs: 1 };
+const BREAKPOINTS = { lg: 1200, md: 960, sm: 640, xs: 0 };
+const ROW_HEIGHT = 30;
+
+// The default layout for each breakpoint: md squeezes the 12 columns into 10,
+// sm and xs stack widgets full width in their default order.
+function defaultLayouts(ids) {
+    const lg = ids.map((id) => ({ i: id, ...WIDGETS[id].place, ...WIDGETS[id].min }));
+    const md = lg.map((item) => ({ ...item, x: Math.round((item.x * 10) / 12), w: Math.max(Math.round((item.w * 10) / 12), 2), minW: Math.min(item.minW, 10) }));
+    const stack = (cols) => {
+        let y = 0;
+        return [...lg]
+            .sort((a, b) => a.y - b.y || a.x - b.x)
+            .map((item) => {
+                // On narrow screens the summary's four numbers wrap into two rows.
+                const h = item.i === "summary" ? 5 : item.h;
+                const placed = { ...item, x: 0, y, w: cols, h, minW: Math.min(item.minW, cols) };
+                y += h;
+                return placed;
+            });
+    };
+    return { lg, md, sm: stack(6), xs: stack(1) };
+}
+
+export default function DashboardPage() {
+    const { settings, update, reset } = useSettings();
     const { refreshBroker } = useContext(PortfolioContext);
     const [searchParams, setSearchParams] = useSearchParams();
+    const [editing, setEditing] = useState(false);
+    const hidden = settings.hiddenWidgets || [];
+    const visible = Object.keys(WIDGETS).filter((id) => !hidden.includes(id));
 
     // SnapTrade's Connection Portal returns here with ?broker=connected.
     useEffect(() => {
@@ -17,17 +76,99 @@ const DashboardPage = () => {
         }
     }, [searchParams, setSearchParams, refreshBroker]);
 
+    // The saved layout, minus hidden widgets, plus defaults for any widget it lacks.
+    const layouts = useMemo(() => {
+        const defaults = defaultLayouts(visible);
+        const saved = settings.dashboardLayout || {};
+        const result = {};
+        for (const breakpoint of Object.keys(COLS)) {
+            const savedItems = (saved[breakpoint] || []).filter((item) => visible.includes(item.i));
+            const missing = defaults[breakpoint]
+                .filter((item) => !savedItems.some((savedItem) => savedItem.i === item.i))
+                .map((item) => ({ ...item, y: Infinity })); // re-added widgets go to the bottom
+            result[breakpoint] = [...savedItems.map((item) => ({ ...item, ...WIDGETS[item.i].min, minW: Math.min(WIDGETS[item.i].min.minW, COLS[breakpoint]) })), ...missing];
+        }
+        return result;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [settings.dashboardLayout, visible.join(",")]);
+
+    const hide = (id) => update({ hiddenWidgets: [...hidden, id] });
+    const show = (id) => update({ hiddenWidgets: hidden.filter((item) => item !== id) });
+    const hiddenList = Object.keys(WIDGETS).filter((id) => hidden.includes(id));
+
     return (
-        <div className="max-w-[1500px] mx-auto px-4 py-6 flex flex-col xl:flex-row gap-6">
-            <div className="xl:flex-[2] space-y-6 min-w-0">
-                <BrokerPanel />
-                <Portfolio />
+        <div className="px-3 pb-6 pt-3">
+            <div className="mb-1 flex items-center justify-between gap-2 px-1">
+                <div>
+                    <h1 className="text-base font-semibold tracking-tight">Dashboard</h1>
+                    <p className="text-2xs text-muted">
+                        {editing ? "Drag widgets by their title bar, resize from the corner, hide what you don't use." : "Click a holding to chart it and see its news."}
+                    </p>
+                </div>
+                <div className="flex items-center gap-2">
+                    {editing && (
+                        <>
+                            <Popover
+                                width="w-48"
+                                trigger={({ toggle }) => (
+                                    <Button size="sm" onClick={toggle} disabled={hiddenList.length === 0}>
+                                        <Plus size={13} /> Add widget
+                                    </Button>
+                                )}
+                            >
+                                {({ close }) => (
+                                    <>
+                                        <MenuLabel>Hidden widgets</MenuLabel>
+                                        {hiddenList.map((id) => (
+                                            <MenuItem
+                                                key={id}
+                                                onClick={() => {
+                                                    show(id);
+                                                    close();
+                                                }}
+                                            >
+                                                {WIDGETS[id].label}
+                                            </MenuItem>
+                                        ))}
+                                    </>
+                                )}
+                            </Popover>
+                            <Button size="sm" variant="ghost" onClick={() => reset(["dashboardLayout", "hiddenWidgets"])}>
+                                <RotateCcw size={13} /> Reset
+                            </Button>
+                        </>
+                    )}
+                    <Button size="sm" variant={editing ? "primary" : "outline"} onClick={() => setEditing(!editing)}>
+                        {editing ? <Check size={13} /> : <LayoutGrid size={13} />}
+                        {editing ? "Done" : "Customize"}
+                    </Button>
+                </div>
             </div>
-            <div className="xl:flex-[1] min-w-0">
-                <ChatInterface />
-            </div>
+            <Grid
+                className={editing ? "editing" : ""}
+                layouts={layouts}
+                breakpoints={BREAKPOINTS}
+                cols={COLS}
+                rowHeight={ROW_HEIGHT}
+                margin={[12, 12]}
+                containerPadding={[0, 8]}
+                isDraggable={editing}
+                isResizable={editing}
+                draggableHandle=".widget-drag"
+                resizeHandles={["se"]}
+                onLayoutChange={(_current, all) => {
+                    if (editing) update({ dashboardLayout: all, hiddenWidgets: hidden });
+                }}
+            >
+                {visible.map((id) => {
+                    const Component = WIDGETS[id].component;
+                    return (
+                        <div key={id}>
+                            <Component editing={editing} onHide={() => hide(id)} onConnect={() => connectBrokerage().catch(() => {})} />
+                        </div>
+                    );
+                })}
+            </Grid>
         </div>
     );
-};
-
-export default DashboardPage;
+}

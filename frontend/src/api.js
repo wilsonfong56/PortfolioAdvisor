@@ -20,8 +20,9 @@ async function request(path, options = {}) {
 export const getHealth = () => request("/api/health");
 export const getQuotes = (symbols) => request(`/api/quotes?symbols=${encodeURIComponent(symbols.join(","))}`);
 export const getNews = (symbol) => request(`/api/news?symbol=${encodeURIComponent(symbol)}`);
-export const getRecommendations = (symbols) =>
-    request("/api/recommendations", { method: "POST", body: JSON.stringify({ symbols }) });
+export const searchSymbols = (query) => request(`/api/search?q=${encodeURIComponent(query)}`);
+export const getCompany = (symbol) => request(`/api/company?symbol=${encodeURIComponent(symbol)}`);
+export const getSentiment = () => request("/api/sentiment");
 
 export const getBrokerStatus = () => request("/api/broker/status");
 export const startBrokerConnection = () => request("/api/broker/connect", { method: "POST" });

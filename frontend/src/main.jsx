@@ -1,42 +1,45 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import "./index.css";
-import AppHeader from "./components/AppHeader.jsx";
+import { ChatProvider } from "./chat/ChatContext.jsx";
 import { PortfolioProvider } from "./components/PortfolioContext.jsx";
-import LandingPage from "./pages/LandingPage.jsx";
+import Shell from "./components/Shell.jsx";
+import { SettingsProvider } from "./settings.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
-import ChartPage from "./pages/ChartPage.jsx";
-import ChartsPage from "./pages/ChartsPage.jsx";
-import HeatmapPage from "./pages/HeatmapPage.jsx";
-import MarketHealthPage from "./pages/MarketHealthPage.jsx";
-import RecommendationPage from "./pages/RecommendationPage.jsx";
+import LandingPage from "./pages/LandingPage.jsx";
+import MarketsPage from "./pages/MarketsPage.jsx";
+import ResearchPage from "./pages/ResearchPage.jsx";
 
 const AppLayout = () => (
     <PortfolioProvider>
-        <AppHeader />
-        <main className="pt-16">
-            <Outlet />
-        </main>
+        <ChatProvider>
+            <Shell />
+        </ChatProvider>
     </PortfolioProvider>
 );
 
 // No React.StrictMode: the TradingView widgets inject <script> tags in effects, and
 // StrictMode's dev-only second effect run drew every chart twice.
 ReactDOM.createRoot(document.getElementById("root")).render(
+    <SettingsProvider>
         <BrowserRouter>
             <Routes>
                 <Route path="/" element={<LandingPage />} />
                 <Route element={<AppLayout />}>
                     <Route path="/app" element={<DashboardPage />} />
-                    <Route path="/chart" element={<ChartPage />} />
-                    <Route path="/charts" element={<ChartsPage />} />
-                    <Route path="/maps" element={<HeatmapPage />} />
-                    <Route path="/sentiment" element={<MarketHealthPage />} />
-                    <Route path="/recommendations" element={<RecommendationPage />} />
+                    <Route path="/research" element={<ResearchPage />} />
+                    <Route path="/research/:symbol" element={<ResearchPage />} />
+                    <Route path="/markets" element={<MarketsPage />} />
                 </Route>
-                <Route path="*" element={<LandingPage />} />
+                {/* Pages from the old layout, now part of the three views above. */}
+                <Route path="/chart" element={<Navigate to="/research" replace />} />
+                <Route path="/charts" element={<Navigate to="/research" replace />} />
+                <Route path="/recommendations" element={<Navigate to="/research" replace />} />
+                <Route path="/maps" element={<Navigate to="/markets" replace />} />
+                <Route path="/sentiment" element={<Navigate to="/markets" replace />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
         </BrowserRouter>
-,
+    </SettingsProvider>,
 );

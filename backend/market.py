@@ -200,20 +200,120 @@ def news():
         return jsonify(error="News is unavailable right now"), 502
 
 
-@market_routes.post("/recommendations")
-def recommendations():
-    """Group each holding with its industry peers, one group per industry."""
-    symbols = clean_symbols((request.get_json(silent=True) or {}).get("symbols"))
-    groups = {}
-    for symbol in symbols:
-        try:
-            profile = get_profile(symbol) or {}
-            peers = get_peers(symbol)
-        except requests.RequestException:
-            continue
-        industry = profile.get("industry") or "Other"
-        group = groups.setdefault(industry, [])
-        for ticker in [symbol, *peers]:
-            if ticker not in group:
-                group.append(ticker)
-    return jsonify(recommendations=[{"title": title, "symbols": members} for title, members in groups.items()])
+@market_routes.get("/search")
+def search():
+    """Ticker search for the search box: US-listed stocks and ETFs matching the text."""
+    query = request.args.get("q", "").strip()[:40]
+    if not query:
+        return jsonify(results=[])
+    try:
+        data = finnhub_get("/search", {"q": query, "exchange": "US"}, cache_seconds=3600)
+    except requests.RequestException:
+        return jsonify(error="Search is unavailable right now."), 502
+    results = []
+    for item in data.get("result", []):
+        symbol = item.get("symbol", "")
+        if SYMBOL_PATTERN.match(symbol) and item.get("type") in ("Common Stock", "ETP", "ADR", "REIT"):
+            results.append({"symbol": symbol, "name": item.get("description"), "type": item.get("type")})
+        if len(results) == 8:
+            break
+    return jsonify(results=results)
+
+
+TRADINGVIEW_SEARCH_URL = "https://symbol-search.tradingview.com/symbol_search/v3/"
+US_EXCHANGES = ("NASDAQ", "NYSE", "AMEX", "NYSE ARCA", "CBOE")
+
+
+def get_tradingview_listing(symbol):
+    """The ticker's US listing on TradingView ({"symbol": "NASDAQ:PLTR", "name": ...}).
+
+    TradingView's smaller embed widgets need the exchange prefix, and Finnhub's
+    profile is missing for ETFs and names some dual-listed stocks by their home
+    exchange (BlackBerry as Toronto), so ask TradingView's own symbol search.
+    """
+    key = f"tv:{symbol}"
+    cached = _cache.get(key)
+    if cached and time.time() - cached[0] < 86400:
+        return cached[1]
+    listing = None
+    try:
+        response = requests.get(
+            TRADINGVIEW_SEARCH_URL,
+            params={"text": symbol, "exchange": "", "lang": "en", "domain": "production"},
+            headers={"Origin": "https://www.tradingview.com", "Referer": "https://www.tradingview.com/", "User-Agent": "Mozilla/5.0"},
+            timeout=6,
+        )
+        response.raise_for_status()
+        for item in response.json().get("symbols", []):
+            plain = re.sub(r"</?em>", "", item.get("symbol", ""))
+            if plain == symbol and item.get("exchange") in US_EXCHANGES:
+                listing = {"symbol": f"{item['exchange']}:{symbol}", "name": re.sub(r"</?em>", "", item.get("description", ""))}
+                break
+    except (requests.RequestException, ValueError):
+        return None  # not cached, so the next visit tries again
+    _cache[key] = (time.time(), listing)
+    return listing
+
+
+@market_routes.get("/company")
+def company():
+    """Everything the Research view shows about one ticker, in one call."""
+    symbols = clean_symbols([request.args.get("symbol", "")])
+    if not symbols:
+        return jsonify(error="Unknown ticker symbol"), 400
+    symbol = symbols[0]
+    try:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            quote, profile, metrics, peers = pool.map(
+                lambda fetch: fetch(symbol), [get_quote, get_profile, get_key_metrics, get_peers]
+            )
+    except requests.RequestException:
+        return jsonify(error="Market data is unavailable right now."), 502
+    listing = get_tradingview_listing(symbol) or {}
+    return jsonify(
+        symbol=symbol,
+        name=(profile or {}).get("name") or listing.get("name"),
+        tradingview_symbol=listing.get("symbol"),
+        quote=quote,
+        profile=profile,
+        metrics=metrics,
+        peers=[p for p in peers if p != symbol],
+    )
+
+
+CNN_FEAR_GREED_URL = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata"
+
+
+@market_routes.get("/sentiment")
+def sentiment():
+    """CNN's Fear & Greed index (0-100) with last week's, month's and year's readings."""
+    cached = _cache.get("fear_greed")
+    if cached and time.time() - cached[0] < 900:
+        return jsonify(cached[1])
+    try:
+        response = requests.get(
+            CNN_FEAR_GREED_URL,
+            headers={
+                # CNN's feed refuses requests that don't look like they come from its own page.
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+                "Accept": "application/json",
+                "Referer": "https://www.cnn.com/",
+                "Origin": "https://www.cnn.com",
+            },
+            timeout=10,
+        )
+        response.raise_for_status()
+        data = response.json()["fear_and_greed"]
+    except (requests.RequestException, ValueError, KeyError):
+        return jsonify(error="The Fear & Greed index is unavailable right now."), 502
+    result = {
+        "score": round(data["score"], 1),
+        "rating": data["rating"],
+        "updated": data.get("timestamp"),
+        "previous_close": data.get("previous_close"),
+        "week_ago": data.get("previous_1_week"),
+        "month_ago": data.get("previous_1_month"),
+        "year_ago": data.get("previous_1_year"),
+    }
+    _cache["fear_greed"] = (time.time(), result)
+    return jsonify(result)

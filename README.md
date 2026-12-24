@@ -4,14 +4,16 @@ A portfolio tracker that syncs your holdings from your brokerage and pairs them 
 
 - **Brokerage sync**: connect Robinhood, Fidelity, Schwab, Vanguard, E\*TRADE, Webull and more through [SnapTrade](https://snaptrade.com), read-only. Or add holdings by hand (saved in your browser).
 - **Portfolio assistant**: an LLM agent with tool calling. It decides which tools to call (live quotes, recent news, fundamentals, industry peers), then answers using what they returned. The UI shows each lookup as it happens.
-- **Market context**: TradingView charts and technicals per holding, industry peers, S&P 500 and crypto heat maps, Fear & Greed, and put/call ratios.
+- **Customizable dashboard**: drag, resize and hide widgets (holdings, allocation, today's movers, chart, assistant, watchlist, news, accounts, Fear & Greed, indices); choose table columns, sorting and grouping; dark or light theme, accent color, green/red or blue/orange gains, compact or comfortable density, and a hide-balances switch. Saved in your browser.
+- **Research any ticker**: search by name or symbol for a chart with indicators, key stats, technical rating, news, peers, financials and your own position.
+- **Markets**: index moves, sector heat maps (S&P 500, Nasdaq 100, all US, crypto), CNN's Fear & Greed index, top movers and headlines.
 
 No sign-up: open the app and load the demo portfolio, connect a brokerage, or type in your own holdings.
 
 ## Stack
-- **Frontend**: React 18, Vite, Tailwind CSS, React Router, TradingView widgets (`frontend/`)
+- **Frontend**: React 18, Vite, Tailwind CSS, React Router, react-grid-layout, TradingView widgets (`frontend/`)
 - **Backend**: Python Flask API, one Vercel Function (`backend/`, entry point `api/index.py`)
-- **Data**: Finnhub (quotes, news, profiles, peers, metrics); SnapTrade (brokerage positions); Groq or any OpenAI-compatible LLM API (assistant)
+- **Data**: Finnhub (quotes, news, profiles, peers, metrics, search); Yahoo (option quotes); CNN (Fear & Greed); SnapTrade (brokerage positions); Groq or any OpenAI-compatible LLM API (assistant)
 
 ## Run locally
 ```

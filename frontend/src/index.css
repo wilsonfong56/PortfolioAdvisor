@@ -2,8 +2,97 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme tokens as RGB triplets so Tailwind can apply opacity (bg-surface/80). */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: 10 12 16;
+  --surface: 17 20 26;
+  --raised: 25 29 37;
+  --line: 37 42 53;
+  --fg: 231 234 240;
+  --muted: 142 150 166;
+  --faint: 95 103 120;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: 243 244 247;
+  --surface: 255 255 255;
+  --raised: 240 242 245;
+  --line: 224 227 234;
+  --fg: 17 20 26;
+  --muted: 88 96 112;
+  --faint: 138 146 160;
+}
+/* Accent and gain colors are set on <html> by the settings (see src/settings.jsx). */
+:root {
+  --accent: 59 130 246;
+  --up: 38 194 129;
+  --down: 239 83 80;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  background: rgb(var(--bg));
+  color: rgb(var(--fg));
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quiet scrollbars that match the theme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line)) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--line));
+  border-radius: 8px;
+}
+
+/* react-grid-layout: themed placeholder and resize handle. */
+.react-grid-item.react-grid-placeholder {
+  background: rgb(var(--accent) / 0.15);
+  border: 1px dashed rgb(var(--accent) / 0.6);
+  border-radius: 10px;
+  opacity: 1;
+}
+.react-grid-item > .react-resizable-handle::after {
+  border-color: rgb(var(--muted));
+}
+.react-grid-item.react-draggable-dragging {
+  z-index: 30;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+
+/* While rearranging, embedded iframes must not swallow the drag. */
+.react-grid-layout.editing iframe {
+  pointer-events: none;
+}
+
+/* TradingView embeds: let the iframe fill its box, hide the attribution link row. */
+.tradingview-widget-container,
+.tradingview-widget-container__widget {
+  height: 100%;
+  width: 100%;
+}
+.tradingview-widget-copyright {
+  display: none;
+}
+/* The page declares color-scheme: dark; a frame whose document doesn't would get an
+   opaque white backdrop from the browser. Matching it keeps the frames transparent. */
+.tradingview-widget-container iframe {
+  color-scheme: normal;
 }
