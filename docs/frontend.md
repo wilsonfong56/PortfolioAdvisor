@@ -5,6 +5,7 @@
 3. **Stack**: React 18, Vite 6, Tailwind CSS 3 (colors are CSS variables, so theme, accent and gain colors change at runtime), React Router 7, react-grid-layout 1.5.4 (pinned: 2.x rewrote the API), lucide-react icons, TradingView embed widgets.
 4. **Key files**
    - `src/main.jsx`: routes. `/` landing page; `/app` dashboard, `/research/:symbol`, `/markets` inside the app shell. Old paths (`/chart`, `/charts`, `/recommendations`, `/maps`, `/sentiment`) redirect.
+   - `src/components/AuthGate.jsx`: wraps the whole app. If `/api/auth/status` says a password is required, it shows the sign-in page; any request answered `auth: required` (fired as `marketmentor:signed-out` from `api.js`) brings it back. Settings shows Sign out when the site is protected.
    - `src/settings.jsx`: every customization, saved in `localStorage` (`marketmentor.settings`): theme, accent, gain colors (green/red or blue/orange), density, hide balances, holdings columns, sort and grouping, allocation grouping, dashboard layout and hidden widgets, watchlist, focused ticker.
    - `src/components/Shell.jsx`: sidebar (collapsible), top bar with ticker search (`/` focuses it), hide-balances and settings buttons, and the assistant slide-out. `SettingsDrawer.jsx` is the settings panel.
    - `src/pages/DashboardPage.jsx`: the widget grid. `WIDGETS` lists every widget with its default place on a 12-column grid; "Customize" turns on drag (by the title bar), resize and hide, and "Add widget" brings hidden ones back. Layouts are saved per breakpoint; phones stack widgets full width.
