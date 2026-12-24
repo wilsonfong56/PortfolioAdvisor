@@ -110,7 +110,7 @@ def connect():
     return response
 
 
-def describe_position(position, account_label, institution):
+def describe_position(position, account_label, institution, account_id):
     """One row for the holdings table; options carry their contract terms."""
     instrument = position.get("instrument") or {}
     kind = instrument.get("kind")
@@ -122,6 +122,7 @@ def describe_position(position, account_label, institution):
         "average_cost": float(position["cost_basis"]) if position.get("cost_basis") else None,
         "broker_price": float(position["price"]) if position.get("price") else None,
         "account": account_label,
+        "account_id": account_id,
         "institution": institution,
         "multiplier": 1,
     }
@@ -175,13 +176,23 @@ def holdings():
         for account in investment_accounts:
             institution = institution_by_connection.get(str(account.get("connection_id"))) or account.get("institution_name") or "Brokerage"
             label = account.get("display_name") or account.get("name") or institution
-            account_rows.append({"id": account["id"], "name": label, "institution": institution, "connection_id": str(account.get("connection_id"))})
+            account_row = {
+                "id": str(account["id"]),
+                "name": label,
+                "type": account.get("raw_type"),
+                "number": account.get("masked_account_number"),  # already masked by SnapTrade, e.g. ****1234
+                "institution": institution,
+                "connection_id": str(account.get("connection_id")),
+                "positions": 0,
+            }
+            account_rows.append(account_row)
             result = client.account_information.get_all_account_positions(account_id=account["id"], **user)
             for position in result.body.get("results", []):
                 instrument = position.get("instrument") or {}
                 if instrument.get("kind") == "cash" or not instrument.get("symbol"):
                     continue
-                positions.append(describe_position(position, label, institution))
+                positions.append(describe_position(position, label, institution, account_row["id"]))
+                account_row["positions"] += 1
     except ApiException as error:
         return jsonify(error=f"SnapTrade: {snaptrade_error_message(error)}"), 502
     for connection in connections:

@@ -12,6 +12,8 @@ import { getBrokerHoldings, getBrokerStatus, getQuotes, removeBrokerConnection }
 // (they may live at an unconnected brokerage) and listed so the visitor can decide.
 
 const STORAGE_KEY = "marketmentor.manualHoldings";
+// Brokerage accounts the visitor switched off; their positions are left out everywhere.
+const HIDDEN_ACCOUNTS_KEY = "marketmentor.hiddenAccounts";
 const QUOTE_REFRESH_MS = 60_000;
 const STOCK_KINDS = ["stock", "etf", "adr"];
 
@@ -31,9 +33,9 @@ const isDemoHolding = (holding) =>
 
 export const PortfolioContext = createContext(null);
 
-function loadManualHoldings() {
+function loadList(key) {
     try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        const saved = JSON.parse(localStorage.getItem(key));
         return Array.isArray(saved) ? saved : [];
     } catch {
         return [];
@@ -57,7 +59,9 @@ export function describeHolding(holding) {
 }
 
 export const PortfolioProvider = ({ children }) => {
-    const [manualHoldings, setManualHoldings] = useState(loadManualHoldings);
+    const [manualHoldings, setManualHoldings] = useState(() => loadList(STORAGE_KEY));
+    const [hiddenAccounts, setHiddenAccounts] = useState(() => loadList(HIDDEN_ACCOUNTS_KEY));
+    const [accounts, setAccounts] = useState([]);
     const [brokerPositions, setBrokerPositions] = useState([]);
     const [connections, setConnections] = useState([]);
     const [broker, setBroker] = useState({ available: false, registered: false, loading: true, error: null });
@@ -69,6 +73,16 @@ export const PortfolioProvider = ({ children }) => {
     useEffect(() => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(manualHoldings));
     }, [manualHoldings]);
+
+    useEffect(() => {
+        localStorage.setItem(HIDDEN_ACCOUNTS_KEY, JSON.stringify(hiddenAccounts));
+    }, [hiddenAccounts]);
+
+    const toggleAccount = useCallback((accountId) => {
+        setHiddenAccounts((previous) =>
+            previous.includes(accountId) ? previous.filter((id) => id !== accountId) : [...previous, accountId],
+        );
+    }, []);
 
     const reconcileWithBroker = useCallback((positions) => {
         if (positions.length === 0) return;
@@ -89,12 +103,13 @@ export const PortfolioProvider = ({ children }) => {
         setBroker((previous) => ({ ...previous, loading: true, error: null }));
         try {
             const status = await getBrokerStatus();
-            let result = { positions: [], connections: [] };
+            let result = { positions: [], connections: [], accounts: [] };
             if (status.available && status.registered) {
                 result = await getBrokerHoldings();
             }
             setBrokerPositions(result.positions || []);
             setConnections(result.connections || []);
+            setAccounts(result.accounts || []);
             setBroker({ ...status, loading: false, error: null });
             reconcileWithBroker(result.positions || []);
         } catch (error) {
@@ -117,8 +132,9 @@ export const PortfolioProvider = ({ children }) => {
     // Stocks first, then options (grouped by underlying), then everything else.
     const holdings = useMemo(() => {
         const rank = (holding) => (isStockLike(holding) ? 0 : holding.kind === "option" ? 1 : 2);
+        const tracked = brokerPositions.filter((position) => !hiddenAccounts.includes(position.account_id));
         const combined = [
-            ...brokerPositions.map((position) => ({ ...position, source: position.institution || "Brokerage" })),
+            ...tracked.map((position) => ({ ...position, source: position.institution || "Brokerage" })),
             ...manualHoldings.map((holding) => ({ ...holding, source: "manual" })),
         ].map((holding) => ({ multiplier: 1, ...holding, label: describeHolding(holding) }));
         return combined
@@ -131,7 +147,7 @@ export const PortfolioProvider = ({ children }) => {
                         : a.index - b.index),
             )
             .map(({ holding }) => holding);
-    }, [brokerPositions, manualHoldings]);
+    }, [brokerPositions, manualHoldings, hiddenAccounts]);
 
     // Stocks are quoted by ticker, options by their OCC contract symbol.
     const quotedSymbols = useMemo(
@@ -202,6 +218,9 @@ export const PortfolioProvider = ({ children }) => {
         manualHoldings,
         brokerPositions,
         connections,
+        accounts,
+        hiddenAccounts,
+        toggleAccount,
         broker,
         quotes,
         chartSymbols,

@@ -166,6 +166,9 @@ const Portfolio = () => {
                                                 <span className={`px-2 py-0.5 rounded-full text-xs whitespace-nowrap ${row.source === "manual" ? "bg-gray-100 text-gray-600" : "bg-indigo-50 text-indigo-700"}`}>
                                                     {row.source}
                                                 </span>
+                                                {row.account && row.account !== row.source && (
+                                                    <div className="text-xs text-gray-500 mt-1 whitespace-nowrap">{row.account}</div>
+                                                )}
                                             </td>
                                             <td className="py-3 pr-4 text-right whitespace-nowrap">
                                                 {Number(row.shares.toFixed(4))}

@@ -1,5 +1,5 @@
 import React, { useContext, useState } from "react";
-import { Link2, RefreshCw, Unplug } from "lucide-react";
+import { ChevronDown, ChevronRight, Link2, RefreshCw, Unplug } from "lucide-react";
 import { disconnectBroker, startBrokerConnection } from "../api.js";
 import { PortfolioContext } from "./PortfolioContext.jsx";
 
@@ -8,8 +8,9 @@ import { PortfolioContext } from "./PortfolioContext.jsx";
 // Each portal visit adds another connection, so a visitor can link several brokerages
 // and remove them one at a time; "Disconnect all" deletes the SnapTrade user.
 const BrokerPanel = () => {
-    const { broker, connections, refreshBroker, removeConnection } = useContext(PortfolioContext);
+    const { broker, connections, accounts, hiddenAccounts, toggleAccount, refreshBroker, removeConnection } = useContext(PortfolioContext);
     const [busy, setBusy] = useState(false);
+    const [expanded, setExpanded] = useState({});
     const [error, setError] = useState(null);
 
     const connect = async () => {
@@ -96,25 +97,71 @@ const BrokerPanel = () => {
             </div>
             {connected && (
                 <ul className="mt-4 divide-y border rounded-md">
-                    {connections.map((connection) => (
-                        <li key={connection.id} className="flex items-center justify-between px-4 py-2 text-sm">
-                            <span>
-                                <span className="font-medium">{connection.institution}</span>
-                                <span className="text-gray-500">
-                                    {" "}
-                                    · {connection.accounts} {connection.accounts === 1 ? "account" : "accounts"}
-                                    {connection.disabled && " · needs reconnecting"}
-                                </span>
-                            </span>
-                            <button
-                                onClick={() => removeOne(connection)}
-                                disabled={busy}
-                                className="text-xs text-gray-500 hover:text-red-600 disabled:opacity-60"
-                            >
-                                Remove
-                            </button>
-                        </li>
-                    ))}
+                    {connections.map((connection) => {
+                        const connectionAccounts = accounts.filter((account) => account.connection_id === connection.id);
+                        const trackedCount = connectionAccounts.filter((account) => !hiddenAccounts.includes(account.id)).length;
+                        const open = expanded[connection.id];
+                        return (
+                            <li key={connection.id} className="text-sm">
+                                <div className="flex items-center justify-between px-4 py-2">
+                                    <button
+                                        onClick={() => setExpanded({ ...expanded, [connection.id]: !open })}
+                                        className="flex items-center gap-1 text-left"
+                                        aria-expanded={!!open}
+                                    >
+                                        {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                                        <span className="font-medium">{connection.institution}</span>
+                                        <span className="text-gray-500">
+                                            {" "}
+                                            · {connectionAccounts.length} {connectionAccounts.length === 1 ? "account" : "accounts"}
+                                            {trackedCount < connectionAccounts.length && `, ${trackedCount} tracked`}
+                                            {connection.disabled && " · needs reconnecting"}
+                                        </span>
+                                    </button>
+                                    <button
+                                        onClick={() => removeOne(connection)}
+                                        disabled={busy}
+                                        className="text-xs text-gray-500 hover:text-red-600 disabled:opacity-60"
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                                {open && (
+                                    <ul className="px-4 pb-3 pl-9 space-y-2">
+                                        {connectionAccounts.map((account) => {
+                                            const tracked = !hiddenAccounts.includes(account.id);
+                                            return (
+                                                <li key={account.id} className="flex items-center justify-between gap-4">
+                                                    <div className={tracked ? "" : "text-gray-400"}>
+                                                        <div>
+                                                            {account.name}
+                                                            {account.number && <span className="text-gray-400"> {account.number}</span>}
+                                                        </div>
+                                                        <div className="text-xs text-gray-500">
+                                                            {[account.type, `${account.positions} ${account.positions === 1 ? "position" : "positions"}`]
+                                                                .filter(Boolean)
+                                                                .join(" · ")}
+                                                        </div>
+                                                    </div>
+                                                    <button
+                                                        role="switch"
+                                                        aria-checked={tracked}
+                                                        aria-label={`Track ${account.name}`}
+                                                        onClick={() => toggleAccount(account.id)}
+                                                        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${tracked ? "bg-indigo-600" : "bg-gray-300"}`}
+                                                    >
+                                                        <span
+                                                            className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${tracked ? "translate-x-4" : "translate-x-0.5"}`}
+                                                        />
+                                                    </button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                )}
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
             {(error || broker.error) && <p className="mt-3 text-sm text-red-600">{error || broker.error}</p>}
