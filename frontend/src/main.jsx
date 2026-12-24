@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import "./index.css";
+import AuthGate from "./components/AuthGate.jsx";
 import { ChatProvider } from "./chat/ChatContext.jsx";
 import { PortfolioProvider } from "./components/PortfolioContext.jsx";
 import Shell from "./components/Shell.jsx";
@@ -23,6 +24,7 @@ const AppLayout = () => (
 // StrictMode's dev-only second effect run drew every chart twice.
 ReactDOM.createRoot(document.getElementById("root")).render(
     <SettingsProvider>
+        <AuthGate>
         <BrowserRouter>
             <Routes>
                 <Route path="/" element={<LandingPage />} />
@@ -41,5 +43,6 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
         </BrowserRouter>
+        </AuthGate>
     </SettingsProvider>,
 );

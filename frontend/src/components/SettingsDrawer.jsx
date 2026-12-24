@@ -1,5 +1,6 @@
 import React from "react";
-import { Check } from "lucide-react";
+import { Check, LogOut } from "lucide-react";
+import { useAuth } from "./AuthGate.jsx";
 import { ACCENTS, GAIN_COLORS, HOLDING_COLUMNS, useSettings } from "../settings.jsx";
 import { Button, Drawer, Segmented, Switch } from "./ui/index.jsx";
 
@@ -26,6 +27,7 @@ function Section({ title, children }) {
 
 export default function SettingsDrawer({ open, onClose }) {
     const { settings, update, reset } = useSettings();
+    const auth = useAuth();
     return (
         <Drawer open={open} onClose={onClose} title="Settings" subtitle="Saved in this browser." width="w-[360px]">
             <Section title="Appearance">
@@ -100,6 +102,15 @@ export default function SettingsDrawer({ open, onClose }) {
                     </Button>
                 </div>
             </Section>
+            {auth.required && (
+                <Section title="Access">
+                    <Row label="Sign out" hint="You'll need the password to get back in.">
+                        <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => { onClose(); auth.signOut(); }}>
+                            <LogOut size={13} /> Sign out
+                        </Button>
+                    </Row>
+                </Section>
+            )}
         </Drawer>
     );
 }

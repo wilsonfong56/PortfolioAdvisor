@@ -11,6 +11,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from .broker import broker_routes, snaptrade_configured
 from .chat import chat_routes, chat_configured
 from .market import finnhub_configured, market_routes
+from .site_auth import auth_routes, require_sign_in
 
 
 def create_app():
@@ -18,6 +19,8 @@ def create_app():
     # Vercel terminates HTTPS at its proxy; trust its X-Forwarded-Proto/Host so
     # request.host_url is https and the brokerage cookie gets the Secure flag.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+    app.before_request(require_sign_in)
+    app.register_blueprint(auth_routes, url_prefix="/api/auth")
     app.register_blueprint(market_routes, url_prefix="/api")
     app.register_blueprint(broker_routes, url_prefix="/api/broker")
     app.register_blueprint(chat_routes, url_prefix="/api")

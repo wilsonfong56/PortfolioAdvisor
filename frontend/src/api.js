@@ -16,6 +16,9 @@ async function request(path, options = {}) {
     // A login page or other non-JSON answer means something in front of the API
     // (such as Vercel's sign-in for a private deployment) turned the request away.
     if (body === null) throw new Error(blockedMessage(response));
+    if (response.status === 401 && body.auth === "required") {
+        window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    }
     if (!response.ok) throw new Error(errorText(body.error, response.status));
     return body;
 }
@@ -34,6 +37,14 @@ function blockedMessage(response) {
     }
     return `Unexpected answer from the server (${response.status}). Reload the page and try again.`;
 }
+
+// Fired when the API answers "sign in first"; AuthGate shows the sign-in page.
+export const SIGNED_OUT_EVENT = "marketmentor:signed-out";
+
+export const getAuthStatus = () => request("/api/auth/status");
+export const signIn = (password) =>
+    request("/api/auth/login", { method: "POST", body: JSON.stringify({ password }) });
+export const signOut = () => request("/api/auth/logout", { method: "POST" });
 
 export const getHealth = () => request("/api/health");
 export const getQuotes = (symbols) => request(`/api/quotes?symbols=${encodeURIComponent(symbols.join(","))}`);
@@ -61,6 +72,7 @@ export async function streamChat({ messages, holdings }, onEvent) {
     });
     if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null);
+        if (response.status === 401 && body?.auth === "required") window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
         throw new Error(body === null ? blockedMessage(response) : errorText(body.error, response.status));
     }
     const reader = response.body.getReader();
