@@ -5,8 +5,10 @@ import { PortfolioContext } from "./PortfolioContext.jsx";
 
 // Connect a brokerage through SnapTrade's Connection Portal. The portal sends the
 // visitor back to /app?broker=connected, and DashboardPage refreshes the holdings.
+// Each portal visit adds another connection, so a visitor can link several brokerages
+// and remove them one at a time; "Disconnect all" deletes the SnapTrade user.
 const BrokerPanel = () => {
-    const { broker, brokerPositions, refreshBroker } = useContext(PortfolioContext);
+    const { broker, connections, refreshBroker, removeConnection } = useContext(PortfolioContext);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
 
@@ -35,7 +37,19 @@ const BrokerPanel = () => {
         }
     };
 
-    const institutions = [...new Set(brokerPositions.map((position) => position.institution).filter(Boolean))];
+    const removeOne = async (connection) => {
+        setBusy(true);
+        setError(null);
+        try {
+            await removeConnection(connection.id);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const connected = broker.registered && connections.length > 0;
 
     return (
         <div className="bg-white rounded-lg shadow-md p-6">
@@ -45,14 +59,14 @@ const BrokerPanel = () => {
                     <p className="text-sm text-gray-500 mt-1 max-w-xl">
                         {!broker.available && !broker.loading
                             ? "Brokerage sync isn't switched on for this deployment. Manual holdings still work."
-                            : broker.registered && brokerPositions.length > 0
-                              ? `Read-only positions from ${institutions.join(", ") || "your brokerage"}. MarketMentor can't place trades.`
+                            : connected
+                              ? "Read-only positions from every brokerage you connect. MarketMentor can't place trades."
                               : "Connect Robinhood, Fidelity, Schwab, Vanguard, E*TRADE, Webull and more through SnapTrade. Access is read-only. Pick \"Sandbox\" in the portal to try it with test data."}
                     </p>
                 </div>
                 {broker.available && (
                     <div className="flex gap-2">
-                        {broker.registered && (
+                        {connected && (
                             <>
                                 <button
                                     onClick={refreshBroker}
@@ -66,7 +80,7 @@ const BrokerPanel = () => {
                                     disabled={busy}
                                     className="px-3 py-2 border border-red-300 text-red-600 rounded-md hover:bg-red-50 flex items-center gap-2 text-sm"
                                 >
-                                    <Unplug size={16} /> Disconnect
+                                    <Unplug size={16} /> Disconnect all
                                 </button>
                             </>
                         )}
@@ -75,11 +89,34 @@ const BrokerPanel = () => {
                             disabled={busy}
                             className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 flex items-center gap-2 text-sm disabled:opacity-60"
                         >
-                            <Link2 size={16} /> {broker.registered ? "Connect another" : "Connect brokerage"}
+                            <Link2 size={16} /> {connected ? "Add a brokerage" : "Connect brokerage"}
                         </button>
                     </div>
                 )}
             </div>
+            {connected && (
+                <ul className="mt-4 divide-y border rounded-md">
+                    {connections.map((connection) => (
+                        <li key={connection.id} className="flex items-center justify-between px-4 py-2 text-sm">
+                            <span>
+                                <span className="font-medium">{connection.institution}</span>
+                                <span className="text-gray-500">
+                                    {" "}
+                                    · {connection.accounts} {connection.accounts === 1 ? "account" : "accounts"}
+                                    {connection.disabled && " · needs reconnecting"}
+                                </span>
+                            </span>
+                            <button
+                                onClick={() => removeOne(connection)}
+                                disabled={busy}
+                                className="text-xs text-gray-500 hover:text-red-600 disabled:opacity-60"
+                            >
+                                Remove
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
             {(error || broker.error) && <p className="mt-3 text-sm text-red-600">{error || broker.error}</p>}
         </div>
     );

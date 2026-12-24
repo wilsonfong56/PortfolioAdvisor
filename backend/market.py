@@ -15,6 +15,9 @@ from flask import Blueprint, jsonify, request
 
 FINNHUB_URL = "https://finnhub.io/api/v1"
 SYMBOL_PATTERN = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
+# OCC option symbol without padding, e.g. PLTR270219C00210000 = PLTR 2027-02-19 $210 call
+OPTION_PATTERN = re.compile(r"^[A-Z]{1,6}\d{6}[CP]\d{8}$")
+YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/"
 MAX_SYMBOLS_PER_REQUEST = 40
 
 market_routes = Blueprint("market_routes", __name__)
@@ -66,6 +69,49 @@ def get_quote(symbol):
         "day_low": data["l"],
         "previous_close": data["pc"],
     }
+
+
+def clean_option_symbols(raw_symbols):
+    symbols = []
+    for raw in raw_symbols or []:
+        symbol = str(raw).replace(" ", "").strip().upper()
+        if OPTION_PATTERN.match(symbol) and symbol not in symbols:
+            symbols.append(symbol)
+    return symbols[:MAX_SYMBOLS_PER_REQUEST]
+
+
+def get_option_quote(occ_symbol):
+    """Per-share premium and today's change for one option contract.
+
+    Finnhub's free tier has no options, so this reads Yahoo's public chart API:
+    with range=1d, chartPreviousClose is the previous session's close.
+    """
+    cache_key = ("option", occ_symbol)
+    cached = _cache.get(cache_key)
+    if cached and time.time() - cached[0] < 60:
+        return cached[1]
+    response = requests.get(
+        f"{YAHOO_CHART_URL}{occ_symbol}",
+        params={"range": "1d", "interval": "1d"},
+        headers={"User-Agent": "Mozilla/5.0"},
+        timeout=10,
+    )
+    response.raise_for_status()
+    results = (response.json().get("chart") or {}).get("result") or []
+    meta = results[0].get("meta", {}) if results else {}
+    price, previous = meta.get("regularMarketPrice"), meta.get("chartPreviousClose")
+    quote = None
+    if price is not None:
+        change = price - previous if previous else None
+        quote = {
+            "symbol": occ_symbol,
+            "price": price,
+            "change": change,
+            "change_percent": change / previous * 100 if previous and change is not None else None,
+            "previous_close": previous,
+        }
+    _cache[cache_key] = (time.time(), quote)
+    return quote
 
 
 def get_profile(symbol):
@@ -126,16 +172,20 @@ def get_key_metrics(symbol):
 
 @market_routes.get("/quotes")
 def quotes():
-    symbols = clean_symbols(request.args.get("symbols", "").split(","))
+    raw = request.args.get("symbols", "").split(",")
+    # Option contracts (OCC symbols) are priced from Yahoo, everything else from Finnhub.
+    lookups = [(symbol, get_option_quote) for symbol in clean_option_symbols(raw)]
+    lookups += [(symbol, get_quote) for symbol in clean_symbols(raw)]
 
-    def quote_or_none(symbol):
+    def quote_or_none(lookup):
+        symbol, fetch = lookup
         try:
-            return get_quote(symbol)
-        except requests.RequestException:
+            return fetch(symbol)
+        except (requests.RequestException, ValueError):
             return None
 
     with ThreadPoolExecutor(max_workers=8) as pool:
-        results = dict(zip(symbols, pool.map(quote_or_none, symbols)))
+        results = dict(zip([symbol for symbol, _ in lookups], pool.map(quote_or_none, lookups)))
     return jsonify(quotes=results)
 
 

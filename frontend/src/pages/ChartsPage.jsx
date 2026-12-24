@@ -6,8 +6,7 @@ import SimpleChart from "../components/tradingview/SimpleChart.jsx";
 import StockTrend from "../components/tradingview/StockTrend.jsx";
 
 const ChartsPage = () => {
-    const { holdings } = useContext(PortfolioContext);
-    const symbols = [...new Set(holdings.filter((h) => !h.kind || ["stock", "etf", "adr"].includes(h.kind)).map((h) => h.symbol))];
+    const { chartSymbols: symbols } = useContext(PortfolioContext);
 
     if (symbols.length === 0) {
         return (

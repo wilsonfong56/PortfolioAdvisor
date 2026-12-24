@@ -84,7 +84,17 @@ const ChatInterface = () => {
             await streamChat(
                 {
                     messages: history.map(({ role, content }) => ({ role, content })),
-                    holdings: holdings.map(({ symbol, shares, average_cost, source }) => ({ symbol, shares, average_cost, source })),
+                    holdings: holdings.map(({ symbol, shares, average_cost, source, kind, occ_symbol, multiplier, broker_price, label }) => ({
+                        symbol,
+                        shares,
+                        average_cost,
+                        source,
+                        kind,
+                        occ_symbol,
+                        multiplier,
+                        broker_price,
+                        label: label?.subtitle ? `${label.title} (${label.subtitle})` : label?.title,
+                    })),
                 },
                 (event) => {
                     if (event.type === "text") updateLastAssistant((m) => ({ ...m, content: m.content + event.delta }));

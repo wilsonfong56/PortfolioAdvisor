@@ -5,8 +5,7 @@ import TaChart from "../components/tradingview/TaChart.jsx";
 import { getNews } from "../api.js";
 
 const ChartPage = () => {
-    const { holdings } = useContext(PortfolioContext);
-    const symbols = [...new Set(holdings.map((holding) => holding.symbol))];
+    const { chartSymbols: symbols } = useContext(PortfolioContext);
     const [symbol, setSymbol] = useState(null);
     const [news, setNews] = useState([]);
     const [error, setError] = useState(null);

@@ -8,9 +8,27 @@ const money = (value) =>
 const percent = (value) => (value == null || Number.isNaN(value) ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(2)}%`);
 const tone = (value) => (value == null || value === 0 ? "" : value > 0 ? "text-green-600" : "text-red-600");
 
+// Options are quoted per share; show the per-contract amount underneath.
+const PerShare = ({ value, multiplier }) => (
+    <td className="py-3 pr-4 text-right whitespace-nowrap">
+        {money(value)}
+        {multiplier > 1 && value != null && <div className="text-xs text-gray-500">{money(value * multiplier)}/contract</div>}
+    </td>
+);
+
 const Portfolio = () => {
-    const { holdings, quotes, addManualHolding, sellManualHolding, loadDemoHoldings, clearManualHoldings, manualHoldings } =
-        useContext(PortfolioContext);
+    const {
+        holdings,
+        quotes,
+        addManualHolding,
+        sellManualHolding,
+        loadDemoHoldings,
+        clearManualHoldings,
+        manualHoldings,
+        syncNotice,
+        dismissSyncNotice,
+        removeManualHoldings,
+    } = useContext(PortfolioContext);
     const [form, setForm] = useState({ symbol: "", shares: "", price: "" });
     const [formError, setFormError] = useState(null);
     const [selling, setSelling] = useState(null);
@@ -38,16 +56,18 @@ const Portfolio = () => {
     };
 
     const rows = holdings.map((holding) => {
-        const quote = quotes[holding.symbol];
+        const quote = quotes[holding.kind === "option" ? holding.occ_symbol : holding.symbol];
         const price = quote?.price ?? holding.broker_price ?? null;
-        const marketValue = price != null ? price * holding.shares : null;
-        const costValue = holding.average_cost != null ? holding.average_cost * holding.shares : null;
+        // Option prices are per share; each contract covers `multiplier` shares (usually 100).
+        const units = holding.shares * (holding.multiplier || 1);
+        const marketValue = price != null ? price * units : null;
+        const costValue = holding.average_cost != null ? holding.average_cost * units : null;
         const totalGain = marketValue != null && costValue != null ? marketValue - costValue : null;
         return {
             ...holding,
             price,
             marketValue,
-            dayChange: quote ? quote.change * holding.shares : null,
+            dayChange: quote?.change != null ? quote.change * units : null,
             dayPercent: quote?.change_percent ?? null,
             totalGain,
             totalPercent: totalGain != null && costValue ? (totalGain / costValue) * 100 : null,
@@ -85,6 +105,33 @@ const Portfolio = () => {
                     )}
                 </div>
                 <div className="p-6">
+                    {syncNotice &&
+                        (syncNotice.removedDemo.length > 0 || syncNotice.removedDuplicates.length > 0 || syncNotice.notInBrokerage.length > 0) && (
+                            <div className="mb-4 p-3 rounded-md bg-indigo-50 text-sm text-indigo-900 space-y-1">
+                                {syncNotice.removedDemo.length > 0 && (
+                                    <p>Removed the demo holdings ({syncNotice.removedDemo.join(", ")}) now that a brokerage is connected.</p>
+                                )}
+                                {syncNotice.removedDuplicates.length > 0 && (
+                                    <p>
+                                        Removed manual {syncNotice.removedDuplicates.join(", ")}: your brokerage reports{" "}
+                                        {syncNotice.removedDuplicates.length === 1 ? "it" : "them"}, so {syncNotice.removedDuplicates.length === 1 ? "it was" : "they were"} counted twice.
+                                    </p>
+                                )}
+                                {syncNotice.notInBrokerage.length > 0 && (
+                                    <p>
+                                        {syncNotice.notInBrokerage.join(", ")} {syncNotice.notInBrokerage.length === 1 ? "isn't" : "aren't"} in any connected brokerage.
+                                        Keep {syncNotice.notInBrokerage.length === 1 ? "it" : "them"} if you hold {syncNotice.notInBrokerage.length === 1 ? "it" : "them"} elsewhere, or{" "}
+                                        <button onClick={() => removeManualHoldings(syncNotice.notInBrokerage)} className="underline font-medium">
+                                            remove {syncNotice.notInBrokerage.length === 1 ? "it" : "them"}
+                                        </button>
+                                        .
+                                    </p>
+                                )}
+                                <button onClick={dismissSyncNotice} className="text-xs text-indigo-700 hover:underline">
+                                    Dismiss
+                                </button>
+                            </div>
+                        )}
                     {rows.length === 0 ? (
                         <div className="text-center text-gray-500 py-6">
                             <p>No holdings yet. Connect a brokerage, add a stock below, or</p>
@@ -99,7 +146,7 @@ const Portfolio = () => {
                                     <tr className="text-left text-gray-500">
                                         <th className="pb-3 pr-4">Symbol</th>
                                         <th className="pb-3 pr-4">Source</th>
-                                        <th className="pb-3 pr-4 text-right">Shares</th>
+                                        <th className="pb-3 pr-4 text-right">Quantity</th>
                                         <th className="pb-3 pr-4 text-right">Avg cost</th>
                                         <th className="pb-3 pr-4 text-right">Price</th>
                                         <th className="pb-3 pr-4 text-right">Market value</th>
@@ -111,15 +158,23 @@ const Portfolio = () => {
                                 <tbody>
                                     {rows.map((row) => (
                                         <tr key={`${row.source}-${row.account || ""}-${row.symbol}`} className="border-t">
-                                            <td className="py-3 pr-4 font-medium" title={row.description || ""}>{row.symbol}</td>
-                                            <td className="py-3 pr-4">
-                                                <span className={`px-2 py-0.5 rounded-full text-xs ${row.source === "manual" ? "bg-gray-100 text-gray-600" : "bg-indigo-50 text-indigo-700"}`}>
+                                            <td className="py-3 pr-4" title={row.description || ""}>
+                                                <div className="font-medium whitespace-nowrap">{row.label.title}</div>
+                                                {row.label.subtitle && <div className="text-xs text-gray-500 whitespace-nowrap">{row.label.subtitle}</div>}
+                                            </td>
+                                            <td className="py-3 pr-4" title={row.account || ""}>
+                                                <span className={`px-2 py-0.5 rounded-full text-xs whitespace-nowrap ${row.source === "manual" ? "bg-gray-100 text-gray-600" : "bg-indigo-50 text-indigo-700"}`}>
                                                     {row.source}
                                                 </span>
                                             </td>
-                                            <td className="py-3 pr-4 text-right">{Number(row.shares.toFixed(4))}</td>
-                                            <td className="py-3 pr-4 text-right">{money(row.average_cost)}</td>
-                                            <td className="py-3 pr-4 text-right">{money(row.price)}</td>
+                                            <td className="py-3 pr-4 text-right whitespace-nowrap">
+                                                {Number(row.shares.toFixed(4))}
+                                                {row.kind === "option" && (
+                                                    <span className="text-xs text-gray-500"> {Math.abs(row.shares) === 1 ? "contract" : "contracts"}</span>
+                                                )}
+                                            </td>
+                                            <PerShare value={row.average_cost} multiplier={row.multiplier} />
+                                            <PerShare value={row.price} multiplier={row.multiplier} />
                                             <td className="py-3 pr-4 text-right">{money(row.marketValue)}</td>
                                             <td className={`py-3 pr-4 text-right ${tone(row.dayChange)}`}>
                                                 {money(row.dayChange)} <span className="text-xs">({percent(row.dayPercent)})</span>

@@ -1,20 +1,33 @@
-import React, { createContext, useCallback, useEffect, useMemo, useState } from "react";
-import { getBrokerHoldings, getBrokerStatus, getQuotes } from "../api.js";
+import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getBrokerHoldings, getBrokerStatus, getQuotes, removeBrokerConnection } from "../api.js";
 
 // Holdings come from two places:
 //  - manual: typed in by the visitor, kept in this browser's localStorage
-//  - broker: read-only positions synced from a brokerage through SnapTrade
+//  - broker: read-only positions synced from one or more brokerages through SnapTrade
 // `holdings` is both lists together; every page reads that one list.
+//
+// When a brokerage syncs, the brokerage is the source of truth: demo holdings are
+// dropped, and a manual holding of a ticker the brokerage also reports is removed
+// so it isn't counted twice. Manual holdings the brokerage doesn't report are kept
+// (they may live at an unconnected brokerage) and listed so the visitor can decide.
 
 const STORAGE_KEY = "marketmentor.manualHoldings";
 const QUOTE_REFRESH_MS = 60_000;
+const STOCK_KINDS = ["stock", "etf", "adr"];
 
 export const DEMO_HOLDINGS = [
-    { symbol: "AAPL", shares: 15, average_cost: 190.0 },
-    { symbol: "NVDA", shares: 40, average_cost: 95.5 },
-    { symbol: "MSFT", shares: 8, average_cost: 410.25 },
-    { symbol: "JPM", shares: 12, average_cost: 205.0 },
+    { symbol: "AAPL", shares: 15, average_cost: 190.0, demo: true },
+    { symbol: "NVDA", shares: 40, average_cost: 95.5, demo: true },
+    { symbol: "MSFT", shares: 8, average_cost: 410.25, demo: true },
+    { symbol: "JPM", shares: 12, average_cost: 205.0, demo: true },
 ];
+
+// Demo rows saved before the `demo` flag existed are recognised by their exact values.
+const isDemoHolding = (holding) =>
+    holding.demo ||
+    DEMO_HOLDINGS.some(
+        (demo) => demo.symbol === holding.symbol && demo.shares === holding.shares && demo.average_cost === holding.average_cost,
+    );
 
 export const PortfolioContext = createContext(null);
 
@@ -27,46 +40,120 @@ function loadManualHoldings() {
     }
 }
 
+const isStockLike = (holding) => !holding.kind || STOCK_KINDS.includes(holding.kind);
+
+// "PLTR $210 Call" plus "Feb 19, 2027" for options; the ticker for everything else.
+export function describeHolding(holding) {
+    if (holding.kind !== "option") return { title: holding.symbol, subtitle: null };
+    const type = holding.option_type === "PUT" ? "Put" : "Call";
+    const strike = Number.isInteger(holding.strike) ? holding.strike : holding.strike?.toFixed(2);
+    let subtitle = null;
+    if (holding.expiration) {
+        const expiry = new Date(`${holding.expiration.slice(0, 10)}T00:00:00`);
+        const days = Math.ceil((expiry - new Date()) / 86_400_000);
+        subtitle = `Exp ${expiry.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · ${days}d left`;
+    }
+    return { title: `${holding.underlying} $${strike} ${type}`, subtitle };
+}
+
 export const PortfolioProvider = ({ children }) => {
     const [manualHoldings, setManualHoldings] = useState(loadManualHoldings);
     const [brokerPositions, setBrokerPositions] = useState([]);
+    const [connections, setConnections] = useState([]);
     const [broker, setBroker] = useState({ available: false, registered: false, loading: true, error: null });
+    const [syncNotice, setSyncNotice] = useState(null);
     const [quotes, setQuotes] = useState({});
+    const manualRef = useRef(manualHoldings);
+    manualRef.current = manualHoldings;
 
     useEffect(() => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(manualHoldings));
     }, [manualHoldings]);
 
+    const reconcileWithBroker = useCallback((positions) => {
+        if (positions.length === 0) return;
+        const brokerSymbols = new Set(positions.filter(isStockLike).map((position) => position.symbol));
+        const current = manualRef.current;
+        const demo = current.filter(isDemoHolding);
+        const duplicates = current.filter((holding) => !isDemoHolding(holding) && brokerSymbols.has(holding.symbol));
+        const kept = current.filter((holding) => !isDemoHolding(holding) && !brokerSymbols.has(holding.symbol));
+        if (demo.length || duplicates.length) setManualHoldings(kept);
+        setSyncNotice({
+            removedDemo: demo.map((holding) => holding.symbol),
+            removedDuplicates: duplicates.map((holding) => holding.symbol),
+            notInBrokerage: kept.map((holding) => holding.symbol),
+        });
+    }, []);
+
     const refreshBroker = useCallback(async () => {
         setBroker((previous) => ({ ...previous, loading: true, error: null }));
         try {
             const status = await getBrokerStatus();
-            let positions = [];
+            let result = { positions: [], connections: [] };
             if (status.available && status.registered) {
-                positions = (await getBrokerHoldings()).positions;
+                result = await getBrokerHoldings();
             }
-            setBrokerPositions(positions);
+            setBrokerPositions(result.positions || []);
+            setConnections(result.connections || []);
             setBroker({ ...status, loading: false, error: null });
+            reconcileWithBroker(result.positions || []);
         } catch (error) {
             setBroker((previous) => ({ ...previous, loading: false, error: error.message }));
         }
-    }, []);
+    }, [reconcileWithBroker]);
 
     useEffect(() => {
         refreshBroker();
     }, [refreshBroker]);
 
-    const holdings = useMemo(
-        () => [
-            ...brokerPositions.map((position) => ({ ...position, source: position.institution || "Brokerage" })),
-            ...manualHoldings.map((holding) => ({ ...holding, source: "manual" })),
-        ],
-        [brokerPositions, manualHoldings],
+    const removeConnection = useCallback(
+        async (connectionId) => {
+            await removeBrokerConnection(connectionId);
+            await refreshBroker();
+        },
+        [refreshBroker],
     );
 
-    // Only stock-like positions get quotes; option symbols aren't plain tickers.
+    // Stocks first, then options (grouped by underlying), then everything else.
+    const holdings = useMemo(() => {
+        const rank = (holding) => (isStockLike(holding) ? 0 : holding.kind === "option" ? 1 : 2);
+        const combined = [
+            ...brokerPositions.map((position) => ({ ...position, source: position.institution || "Brokerage" })),
+            ...manualHoldings.map((holding) => ({ ...holding, source: "manual" })),
+        ].map((holding) => ({ multiplier: 1, ...holding, label: describeHolding(holding) }));
+        return combined
+            .map((holding, index) => ({ holding, index }))
+            .sort(
+                (a, b) =>
+                    rank(a.holding) - rank(b.holding) ||
+                    (a.holding.kind === "option" && b.holding.kind === "option"
+                        ? a.holding.underlying.localeCompare(b.holding.underlying) || a.holding.expiration.localeCompare(b.holding.expiration)
+                        : a.index - b.index),
+            )
+            .map(({ holding }) => holding);
+    }, [brokerPositions, manualHoldings]);
+
+    // Stocks are quoted by ticker, options by their OCC contract symbol.
     const quotedSymbols = useMemo(
-        () => [...new Set(holdings.filter((h) => !h.kind || ["stock", "etf", "adr"].includes(h.kind)).map((h) => h.symbol))],
+        () => [
+            ...new Set(
+                holdings
+                    .map((holding) => (holding.kind === "option" ? holding.occ_symbol : isStockLike(holding) ? holding.symbol : null))
+                    .filter(Boolean),
+            ),
+        ],
+        [holdings],
+    );
+
+    // Tickers for the chart pages: stocks plus the underlying of each option.
+    const chartSymbols = useMemo(
+        () => [
+            ...new Set(
+                holdings
+                    .map((holding) => (holding.kind === "option" ? holding.underlying : isStockLike(holding) ? holding.symbol : null))
+                    .filter(Boolean),
+            ),
+        ],
         [holdings],
     );
 
@@ -105,15 +192,26 @@ export const PortfolioProvider = ({ children }) => {
         );
     };
 
+    const removeManualHoldings = (symbols) => {
+        setManualHoldings((previous) => previous.filter((holding) => !symbols.includes(holding.symbol)));
+        setSyncNotice((previous) => previous && { ...previous, notInBrokerage: previous.notInBrokerage.filter((s) => !symbols.includes(s)) });
+    };
+
     const value = {
         holdings,
         manualHoldings,
         brokerPositions,
+        connections,
         broker,
         quotes,
+        chartSymbols,
+        syncNotice,
+        dismissSyncNotice: () => setSyncNotice(null),
         refreshBroker,
+        removeConnection,
         addManualHolding,
         sellManualHolding,
+        removeManualHoldings,
         loadDemoHoldings: () => setManualHoldings(DEMO_HOLDINGS),
         clearManualHoldings: () => setManualHoldings([]),
     };

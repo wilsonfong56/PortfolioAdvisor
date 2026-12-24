@@ -21,6 +21,8 @@ export const getBrokerStatus = () => request("/api/broker/status");
 export const startBrokerConnection = () => request("/api/broker/connect", { method: "POST" });
 export const getBrokerHoldings = () => request("/api/broker/holdings");
 export const disconnectBroker = () => request("/api/broker/disconnect", { method: "POST" });
+export const removeBrokerConnection = (connectionId) =>
+    request(`/api/broker/connections/${encodeURIComponent(connectionId)}/remove`, { method: "POST" });
 
 /**
  * Ask the assistant. The server streams server-sent events; onEvent receives each

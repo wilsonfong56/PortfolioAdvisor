@@ -5,10 +5,10 @@ import { PortfolioContext } from "../components/PortfolioContext.jsx";
 import GroupedWL from "../components/tradingview/GroupedWL.jsx";
 
 const RecommendationPage = () => {
-    const { holdings } = useContext(PortfolioContext);
+    const { chartSymbols } = useContext(PortfolioContext);
     const symbols = useMemo(
-        () => [...new Set(holdings.filter((h) => !h.kind || ["stock", "etf", "adr"].includes(h.kind)).map((h) => h.symbol))],
-        [holdings],
+        () => chartSymbols,
+        [chartSymbols],
     );
     const [groups, setGroups] = useState(null);
     const [error, setError] = useState(null);

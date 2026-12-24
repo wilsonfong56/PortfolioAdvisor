@@ -110,49 +110,102 @@ def connect():
     return response
 
 
+def describe_position(position, account_label, institution):
+    """One row for the holdings table; options carry their contract terms."""
+    instrument = position.get("instrument") or {}
+    kind = instrument.get("kind")
+    row = {
+        "symbol": instrument["symbol"],
+        "kind": kind,
+        "description": instrument.get("description"),
+        "shares": float(position.get("units") or 0),
+        "average_cost": float(position["cost_basis"]) if position.get("cost_basis") else None,
+        "broker_price": float(position["price"]) if position.get("price") else None,
+        "account": account_label,
+        "institution": institution,
+        "multiplier": 1,
+    }
+    if kind == "option":
+        underlying = (instrument.get("underlying") or {}).get("symbol")
+        occ = instrument["symbol"].replace(" ", "")
+        row.update(
+            {
+                "occ_symbol": occ,
+                "underlying": underlying or occ[:-15],
+                "option_type": str(instrument.get("option_type") or ("CALL" if occ[-9] == "C" else "PUT")).upper(),
+                "strike": float(instrument["strike_price"]) if instrument.get("strike_price") else int(occ[-8:]) / 1000,
+                "expiration": str(instrument.get("expiration_date") or ""),
+                # Option prices are quoted per share; one contract covers `multiplier` shares (usually 100).
+                "multiplier": float(instrument.get("multiplier") or 100),
+            }
+        )
+    return row
+
+
 @broker_routes.get("/holdings")
 def holdings():
-    """Every position in every connected investment account, normalised for the table."""
+    """Every position in every connected brokerage account, normalised for the table."""
     if not snaptrade_configured():
         return not_configured()
     credentials = read_broker_cookie()
     if credentials is None:
-        return jsonify(accounts=[], positions=[])
+        return jsonify(connections=[], accounts=[], positions=[])
     from snaptrade_client import ApiException
 
     client = snaptrade_client()
     user = {"user_id": credentials["user_id"], "user_secret": credentials["user_secret"]}
     try:
+        # A visitor can connect several brokerages; each connection has its own name.
+        connections = []
+        for connection in client.connections.list_brokerage_authorizations(**user).body or []:
+            brokerage = connection.get("brokerage") or {}
+            connections.append(
+                {
+                    "id": str(connection["id"]),
+                    "institution": brokerage.get("display_name") or brokerage.get("name") or connection.get("name") or "Brokerage",
+                    "disabled": bool(connection.get("disabled")),
+                }
+            )
+        institution_by_connection = {connection["id"]: connection["institution"] for connection in connections}
+
         accounts = client.account_information.list_all_user_accounts(**user).body.get("results", [])
         investment_accounts = [account for account in accounts if account.get("kind") == "investment"]
         positions = []
+        account_rows = []
         for account in investment_accounts:
+            institution = institution_by_connection.get(str(account.get("connection_id"))) or account.get("institution_name") or "Brokerage"
+            label = account.get("display_name") or account.get("name") or institution
+            account_rows.append({"id": account["id"], "name": label, "institution": institution, "connection_id": str(account.get("connection_id"))})
             result = client.account_information.get_all_account_positions(account_id=account["id"], **user)
             for position in result.body.get("results", []):
                 instrument = position.get("instrument") or {}
                 if instrument.get("kind") == "cash" or not instrument.get("symbol"):
                     continue
-                positions.append(
-                    {
-                        "symbol": instrument["symbol"],
-                        "kind": instrument.get("kind"),
-                        "description": instrument.get("description"),
-                        "shares": float(position.get("units") or 0),
-                        "average_cost": float(position["cost_basis"]) if position.get("cost_basis") else None,
-                        "broker_price": float(position["price"]) if position.get("price") else None,
-                        "account": account.get("name") or account.get("institution_name"),
-                        "institution": account.get("institution_name"),
-                    }
-                )
+                positions.append(describe_position(position, label, institution))
     except ApiException as error:
         return jsonify(error=f"SnapTrade: {snaptrade_error_message(error)}"), 502
-    return jsonify(
-        accounts=[
-            {"id": account["id"], "name": account.get("name"), "institution": account.get("institution_name")}
-            for account in investment_accounts
-        ],
-        positions=positions,
-    )
+    for connection in connections:
+        connection["accounts"] = sum(1 for account in account_rows if account["connection_id"] == connection["id"])
+    return jsonify(connections=connections, accounts=account_rows, positions=positions)
+
+
+@broker_routes.post("/connections/<connection_id>/remove")
+def remove_connection(connection_id):
+    """Remove one brokerage connection and keep the others."""
+    if not snaptrade_configured():
+        return not_configured()
+    credentials = read_broker_cookie()
+    if credentials is None:
+        return jsonify(error="No brokerage is connected."), 400
+    from snaptrade_client import ApiException
+
+    try:
+        snaptrade_client().connections.delete_connection(
+            connection_id=connection_id, user_id=credentials["user_id"], user_secret=credentials["user_secret"]
+        )
+    except ApiException as error:
+        return jsonify(error=f"SnapTrade: {snaptrade_error_message(error)}"), 502
+    return jsonify(ok=True)
 
 
 @broker_routes.post("/disconnect")
