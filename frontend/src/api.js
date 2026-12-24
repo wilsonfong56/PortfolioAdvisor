@@ -1,11 +1,17 @@
 // Every call goes to the same-origin Flask API under /api; no API keys live in the browser.
 
 async function request(path, options = {}) {
-    const response = await fetch(path, {
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        ...options,
-    });
+    let response;
+    try {
+        response = await fetch(path, {
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            ...options,
+        });
+    } catch {
+        // fetch only throws when no answer came back at all (offline, server down).
+        throw new Error("Couldn't reach the MarketMentor server. Check your connection and try again.");
+    }
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
     return body;
