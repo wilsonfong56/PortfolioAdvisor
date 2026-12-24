@@ -38,3 +38,9 @@ frontend/stock-portfolio-frontend/build/
 **/.mypy_cache/
 **/.pytest_cache/
 *.pyo
+
+# Vite build output and local Vercel config
+frontend/dist/
+.vercel/
+.env*
+!.env.example
