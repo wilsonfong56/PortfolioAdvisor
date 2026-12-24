@@ -7,11 +7,47 @@ const GREETING = "Hi! I'm your portfolio assistant. I look up live quotes, news 
 const SUGGESTIONS = ["How is my portfolio doing today?", "Which holding has the richest valuation?", "Any news I should know about?"];
 
 const TOOL_LABELS = {
+    get_portfolio_summary: "Pricing your portfolio",
     get_quotes: "Checking quotes",
     get_company_news: "Reading news",
     get_fundamentals: "Pulling fundamentals",
     get_peers: "Finding peers",
 };
+
+// Render the little markdown the assistant uses (**bold** and "- " bullets) as
+// React elements; nothing is injected as HTML.
+function renderInline(text) {
+    return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+        part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={index}>{part.slice(2, -2)}</strong> : part,
+    );
+}
+
+function MessageText({ text }) {
+    const blocks = [];
+    for (const line of text.split("\n")) {
+        const bullet = line.match(/^\s*[-*•]\s+(.*)/);
+        const last = blocks[blocks.length - 1];
+        if (bullet) {
+            if (last?.type === "list") last.items.push(bullet[1]);
+            else blocks.push({ type: "list", items: [bullet[1]] });
+        } else if (line.trim()) {
+            blocks.push({ type: "line", text: line.replace(/^#+\s*/, "") });
+        }
+    }
+    return blocks.map((block, index) =>
+        block.type === "list" ? (
+            <ul key={index} className="list-disc pl-5 my-1 space-y-0.5">
+                {block.items.map((item, itemIndex) => (
+                    <li key={itemIndex}>{renderInline(item)}</li>
+                ))}
+            </ul>
+        ) : (
+            <p key={index} className="my-1">
+                {renderInline(block.text)}
+            </p>
+        ),
+    );
+}
 
 function describeTool(event) {
     const subject = event.arguments.symbols?.join(", ") || event.arguments.symbol || "";
@@ -90,7 +126,7 @@ const ChatInterface = () => {
                 {messages.map((message, index) => (
                     <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                         <div
-                            className={`max-w-[85%] p-3 rounded-lg text-sm whitespace-pre-wrap ${
+                            className={`max-w-[85%] p-3 rounded-lg text-sm ${
                                 message.role === "user"
                                     ? "bg-indigo-600 text-white"
                                     : message.error
@@ -107,7 +143,11 @@ const ChatInterface = () => {
                                     ))}
                                 </div>
                             )}
-                            {message.content || (loading && index === messages.length - 1 ? "Thinking..." : "")}
+                            {message.content ? (
+                                message.role === "user" ? message.content : <MessageText text={message.content} />
+                            ) : loading && index === messages.length - 1 ? (
+                                "Thinking..."
+                            ) : null}
                         </div>
                     </div>
                 ))}

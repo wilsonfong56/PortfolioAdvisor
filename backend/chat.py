@@ -46,6 +46,14 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "get_portfolio_summary",
+            "description": "The user's holdings priced at live quotes: market value, today's change, total gain and portfolio weight per holding, plus portfolio totals. Computed in code; use these numbers instead of doing arithmetic yourself.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "get_quotes",
             "description": "Latest price, today's change and day range for one or more US stock tickers.",
             "parameters": {
@@ -82,9 +90,60 @@ TOOLS = [
 ]
 
 
-def run_tool(name, arguments):
+def portfolio_summary(holdings):
+    """Price every holding at its live quote and total it up, so the model never does the math."""
+    rows = []
+    for holding in holdings[:MAX_HOLDINGS]:
+        symbols = clean_symbols([holding.get("symbol")])
+        try:
+            shares = float(holding.get("shares") or 0)
+            cost = float(holding["average_cost"]) if holding.get("average_cost") is not None else None
+        except (TypeError, ValueError):
+            continue
+        quote = get_quote(symbols[0]) if symbols else None
+        if not quote or shares == 0:
+            rows.append({"symbol": holding.get("symbol"), "shares": shares, "note": "no live quote"})
+            continue
+        value = quote["price"] * shares
+        cost_value = cost * shares if cost is not None else None
+        rows.append(
+            {
+                "symbol": symbols[0],
+                "shares": shares,
+                "price": quote["price"],
+                "market_value": round(value, 2),
+                "today_change_dollars": round(quote["change"] * shares, 2),
+                "today_change_percent": round(quote["change_percent"], 2),
+                "average_cost": cost,
+                "total_gain_dollars": round(value - cost_value, 2) if cost_value is not None else None,
+                "total_gain_percent": round((value - cost_value) / cost_value * 100, 2) if cost_value else None,
+            }
+        )
+    priced = [row for row in rows if "market_value" in row]
+    total_value = sum(row["market_value"] for row in priced)
+    for row in priced:
+        row["weight_percent"] = round(row["market_value"] / total_value * 100, 1) if total_value else None
+    total_today = sum(row["today_change_dollars"] for row in priced)
+    total_cost = sum(row["average_cost"] * row["shares"] for row in priced if row["average_cost"] is not None)
+    total_gain = sum(row["total_gain_dollars"] for row in priced if row["total_gain_dollars"] is not None)
+    return {
+        "holdings": rows,
+        "totals": {
+            "market_value": round(total_value, 2),
+            "today_change_dollars": round(total_today, 2),
+            "today_change_percent": round(total_today / (total_value - total_today) * 100, 2) if total_value - total_today else None,
+            "cost_basis": round(total_cost, 2),
+            "total_gain_dollars": round(total_gain, 2),
+            "total_gain_percent": round(total_gain / total_cost * 100, 2) if total_cost else None,
+        },
+    }
+
+
+def run_tool(name, arguments, holdings):
     """Execute one tool call and return a JSON-serialisable result for the model."""
     try:
+        if name == "get_portfolio_summary":
+            return portfolio_summary(holdings)
         if name == "get_quotes":
             return {symbol: get_quote(symbol) for symbol in clean_symbols(arguments.get("symbols"))[:10]}
         symbols = clean_symbols([arguments.get("symbol", "")])
@@ -117,7 +176,9 @@ def system_prompt(holdings):
     return f"""You are MarketMentor, a portfolio assistant inside a stock-tracking app.
 Answer questions about the user's holdings and the stocks they ask about.
 Use the tools for any price, news or fundamental figure; never make one up or quote one from memory.
-Say which numbers came from a tool. Keep answers short: a few sentences or a short list, plain text, no tables.
+For questions about how the portfolio is doing, call get_portfolio_summary and quote its numbers; never add up or multiply figures yourself.
+"Valuation" means how expensive a stock is relative to its earnings and growth (P/E, forward P/E), not the size of the position; use get_fundamentals for it.
+Keep answers short: a few sentences or a short bulleted list. You may use **bold** and "- " bullets; no tables or headings.
 You are not a licensed adviser; give analysis and trade-offs, not instructions to buy or sell.
 
 The user's holdings (shares and average cost per share):
@@ -138,7 +199,7 @@ def sse(event):
     return f"data: {json.dumps(event)}\n\n"
 
 
-def agent_events(messages):
+def agent_events(messages, holdings):
     """Run the tool loop, yielding SSE strings as tools run and text streams in."""
     from openai import OpenAI
 
@@ -181,7 +242,7 @@ def agent_events(messages):
             except json.JSONDecodeError:
                 arguments = {}
             yield sse({"type": "tool", "name": call["name"], "arguments": arguments})
-            result = run_tool(call["name"], arguments)
+            result = run_tool(call["name"], arguments, holdings)
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result, default=str)[:12000]})
     yield sse({"type": "text", "delta": "\n\n(I stopped after several lookups; try a narrower question.)"})
 
@@ -194,11 +255,12 @@ def chat():
     history = clean_history(body.get("messages"))
     if not history or history[-1]["role"] != "user":
         return jsonify(error="Send at least one user message."), 400
-    messages = [{"role": "system", "content": system_prompt(body.get("holdings") or [])}, *history]
+    holdings = [h for h in (body.get("holdings") or []) if isinstance(h, dict)][:MAX_HOLDINGS]
+    messages = [{"role": "system", "content": system_prompt(holdings)}, *history]
 
     def generate():
         try:
-            yield from agent_events(messages)
+            yield from agent_events(messages, holdings)
             yield sse({"type": "done"})
         except Exception as error:  # surface provider errors (rate limits, outages) in the chat
             yield sse({"type": "error", "message": f"The assistant hit an error: {type(error).__name__}. Try again in a minute."})
