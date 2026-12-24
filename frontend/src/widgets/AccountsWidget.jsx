@@ -61,7 +61,7 @@ export default function AccountsWidget({ editing, onHide }) {
                     {connections.map((connection) => {
                         const own = accounts.filter((account) => account.connection_id === connection.id);
                         const tracked = own.filter((account) => !hiddenAccounts.includes(account.id)).length;
-                        const open = expanded[connection.id];
+                        const open = expanded[connection.id] !== false;
                         return (
                             <li key={connection.id} className="border-b border-line/60 last:border-0">
                                 <div className="flex items-center gap-2 px-3 py-2">

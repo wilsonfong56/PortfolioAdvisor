@@ -83,6 +83,7 @@ export const PortfolioProvider = ({ children }) => {
         localStorage.setItem(HIDDEN_ACCOUNTS_KEY, JSON.stringify(hiddenAccounts));
     }, [hiddenAccounts]);
 
+    const showAllAccounts = useCallback(() => setHiddenAccounts([]), []);
     const toggleAccount = useCallback((accountId) => {
         setHiddenAccounts((previous) =>
             previous.includes(accountId) ? previous.filter((id) => id !== accountId) : [...previous, accountId],
@@ -261,6 +262,7 @@ export const PortfolioProvider = ({ children }) => {
         accounts,
         hiddenAccounts,
         toggleAccount,
+        showAllAccounts,
         broker,
         quotes,
         chartSymbols,
