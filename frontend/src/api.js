@@ -12,9 +12,27 @@ async function request(path, options = {}) {
         // fetch only throws when no answer came back at all (offline, server down).
         throw new Error("Couldn't reach the MarketMentor server. Check your connection and try again.");
     }
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
+    const body = await response.json().catch(() => null);
+    // A login page or other non-JSON answer means something in front of the API
+    // (such as Vercel's sign-in for a private deployment) turned the request away.
+    if (body === null) throw new Error(blockedMessage(response));
+    if (!response.ok) throw new Error(errorText(body.error, response.status));
     return body;
+}
+
+// The API sends `error` as a string, but a proxy or host in front of it may send
+// an object like {code, message}; never let that show up as "[object Object]".
+function errorText(error, status) {
+    if (typeof error === "string" && error) return error;
+    if (error && typeof error === "object" && typeof error.message === "string") return error.message;
+    return `Request failed (${status})`;
+}
+
+function blockedMessage(response) {
+    if (response.redirected || [401, 403].includes(response.status)) {
+        return "Sign-in needed: reload the page to sign in again.";
+    }
+    return `Unexpected answer from the server (${response.status}). Reload the page and try again.`;
 }
 
 export const getHealth = () => request("/api/health");
@@ -42,8 +60,8 @@ export async function streamChat({ messages, holdings }, onEvent) {
         body: JSON.stringify({ messages, holdings }),
     });
     if (!response.ok || !response.body) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || `Chat failed (${response.status})`);
+        const body = await response.json().catch(() => null);
+        throw new Error(body === null ? blockedMessage(response) : errorText(body.error, response.status));
     }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
