@@ -31,7 +31,7 @@ export default function AccountsWidget({ editing, onHide }) {
 
     const actions = connected && (
         <>
-            <IconButton label="Refresh holdings" onClick={refreshBroker} disabled={busy || broker.loading}>
+            <IconButton label="Refresh holdings" onClick={() => refreshBroker()} disabled={busy || broker.loading}>
                 <RefreshCw size={13} className={broker.loading ? "animate-spin" : ""} />
             </IconButton>
             <Button size="sm" variant="ghost" onClick={connectBrokerage} disabled={busy || connecting}>

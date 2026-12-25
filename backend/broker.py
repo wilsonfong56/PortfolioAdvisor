@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import uuid
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 
@@ -223,7 +224,11 @@ def holdings():
                     "positions": 0,
                 }
                 account_rows.append(account_row)
-                for position in (position_job.result() or {}).get("results", []):
+                position_body = position_job.result() or {}
+                # When SnapTrade last fetched this account's positions from the brokerage.
+                as_of = (position_body.get("data_freshness") or {}).get("as_of")
+                account_row["as_of"] = as_of.isoformat() if hasattr(as_of, "isoformat") else (str(as_of) if as_of else None)
+                for position in position_body.get("results", []):
                     instrument = position.get("instrument") or {}
                     if instrument.get("kind") == "cash" or not instrument.get("symbol"):
                         continue
@@ -257,7 +262,8 @@ def holdings():
         return jsonify(error=f"SnapTrade: {snaptrade_error_message(error)}"), 502
     for connection in connections:
         connection["accounts"] = sum(1 for account in account_rows if account["connection_id"] == connection["id"])
-    return jsonify(connections=connections, accounts=account_rows, positions=positions)
+    fetched_at = datetime.now(timezone.utc).isoformat()
+    return jsonify(connections=connections, accounts=account_rows, positions=positions, fetched_at=fetched_at)
 
 
 @broker_routes.post("/connections/<connection_id>/remove")

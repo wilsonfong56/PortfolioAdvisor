@@ -32,6 +32,11 @@ function loadObject(key) {
     }
 }
 const QUOTE_REFRESH_MS = 60_000;
+// Holdings re-sync on this interval while the tab is visible, and when the visitor
+// comes back to the tab after at least STALE_AFTER_MS, so a new trade shows up
+// without a manual refresh.
+const HOLDINGS_REFRESH_MS = 5 * 60_000;
+const STALE_AFTER_MS = 60_000;
 const STOCK_KINDS = ["stock", "etf", "adr"];
 
 export const DEMO_HOLDINGS = [
@@ -84,6 +89,8 @@ export const PortfolioProvider = ({ children }) => {
     const [brokerPositions, setBrokerPositions] = useState(() => cached?.positions || []);
     const [connections, setConnections] = useState(() => cached?.connections || []);
     const [broker, setBroker] = useState(() => ({ available: Boolean(cached), registered: Boolean(cached), loading: true, error: null }));
+    const [syncedAt, setSyncedAt] = useState(() => cached?.fetchedAt || null);
+    const syncInFlight = useRef(null);
     const [syncNotice, setSyncNotice] = useState(null);
     const [quotes, setQuotes] = useState(() => loadObject(QUOTE_CACHE_KEY) || {});
     const manualRef = useRef(manualHoldings);
@@ -104,7 +111,7 @@ export const PortfolioProvider = ({ children }) => {
         );
     }, []);
 
-    const reconcileWithBroker = useCallback((positions) => {
+    const reconcileWithBroker = useCallback((positions, { background = false } = {}) => {
         if (positions.length === 0) return;
         const brokerSymbols = new Set(positions.filter(isStockLike).map((position) => position.symbol));
         const current = manualRef.current;
@@ -112,6 +119,9 @@ export const PortfolioProvider = ({ children }) => {
         const duplicates = current.filter((holding) => !isDemoHolding(holding) && brokerSymbols.has(holding.symbol));
         const kept = current.filter((holding) => !isDemoHolding(holding) && !brokerSymbols.has(holding.symbol));
         if (demo.length || duplicates.length) setManualHoldings(kept);
+        // A background re-sync only speaks up when it actually removed something,
+        // so a notice the visitor closed doesn't come back every few minutes.
+        if (background && !demo.length && !duplicates.length) return;
         setSyncNotice({
             removedDemo: demo.map((holding) => holding.symbol),
             removedDuplicates: duplicates.map((holding) => holding.symbol),
@@ -119,8 +129,21 @@ export const PortfolioProvider = ({ children }) => {
         });
     }, []);
 
-    const refreshBroker = useCallback(async () => {
-        setBroker((previous) => ({ ...previous, loading: true, error: null }));
+    // `background` is the automatic re-sync: it keeps the current numbers on screen
+    // and doesn't show an error if one attempt fails (the next one will retry).
+    // A second call while a sync is running gets that sync's result instead of
+    // starting another (the connect-return flow waits on it for its banner).
+    const refreshBroker = useCallback(({ background = false } = {}) => {
+        if (syncInFlight.current) return syncInFlight.current;
+        syncInFlight.current = runSync(background).finally(() => {
+            syncInFlight.current = null;
+        });
+        return syncInFlight.current;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [reconcileWithBroker]);
+
+    const runSync = async (background) => {
+        setBroker((previous) => ({ ...previous, loading: true, error: background ? previous.error : null }));
         try {
             // Both requests at once: the holdings call answers empty for a visitor
             // with no brokerage, so it doesn't have to wait for the status.
@@ -133,7 +156,12 @@ export const PortfolioProvider = ({ children }) => {
             if ((result.connections || []).length) {
                 localStorage.setItem(
                     BROKER_CACHE_KEY,
-                    JSON.stringify({ positions: result.positions || [], connections: result.connections, accounts: result.accounts || [] }),
+                    JSON.stringify({
+                        positions: result.positions || [],
+                        connections: result.connections,
+                        accounts: result.accounts || [],
+                        fetchedAt: result.fetched_at || null,
+                    }),
                 );
             } else {
                 localStorage.removeItem(BROKER_CACHE_KEY);
@@ -141,14 +169,15 @@ export const PortfolioProvider = ({ children }) => {
             setBrokerPositions(result.positions || []);
             setConnections(result.connections || []);
             setAccounts(result.accounts || []);
+            setSyncedAt(result.fetched_at || new Date().toISOString());
             setBroker({ ...status, loading: false, error: null });
-            reconcileWithBroker(result.positions || []);
+            reconcileWithBroker(result.positions || [], { background });
             return result;
         } catch (error) {
-            setBroker((previous) => ({ ...previous, loading: false, error: error.message }));
+            setBroker((previous) => ({ ...previous, loading: false, error: background ? previous.error : error.message }));
             return null;
         }
-    }, [reconcileWithBroker]);
+    };
 
     // Opening SnapTrade takes a few seconds (the server registers the visitor first).
     // `connecting` lets every Connect button show that, and repeat clicks are ignored,
@@ -186,6 +215,35 @@ export const PortfolioProvider = ({ children }) => {
     useEffect(() => {
         refreshBroker();
     }, [refreshBroker]);
+
+    // Keep holdings current while the page is open (only when a brokerage is linked).
+    const linked = broker.registered && connections.length > 0;
+    const syncedAtRef = useRef(syncedAt);
+    syncedAtRef.current = syncedAt;
+    useEffect(() => {
+        if (!linked) return undefined;
+        const visible = () => document.visibilityState !== "hidden";
+        const timer = setInterval(() => visible() && refreshBroker({ background: true }), HOLDINGS_REFRESH_MS);
+        const onVisible = () => {
+            const age = Date.now() - new Date(syncedAtRef.current || 0).getTime();
+            if (visible() && age > STALE_AFTER_MS) refreshBroker({ background: true });
+        };
+        document.addEventListener("visibilitychange", onVisible);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener("visibilitychange", onVisible);
+        };
+    }, [linked, refreshBroker]);
+
+    // The oldest "as of" among the accounts that count: the total is only as fresh
+    // as its stalest account.
+    const positionsAsOf = useMemo(() => {
+        const times = accounts
+            .filter((account) => !hiddenAccounts.includes(account.id) && account.as_of)
+            .map((account) => new Date(account.as_of).getTime())
+            .filter((time) => !Number.isNaN(time));
+        return times.length ? new Date(Math.min(...times)) : null;
+    }, [accounts, hiddenAccounts]);
 
     const removeConnection = useCallback(
         async (connectionId) => {
@@ -293,6 +351,8 @@ export const PortfolioProvider = ({ children }) => {
         toggleAccount,
         showAllAccounts,
         broker,
+        syncedAt,
+        positionsAsOf,
         quotes,
         chartSymbols,
         syncNotice,

@@ -5,6 +5,13 @@ import { usePortfolioRows } from "../lib/portfolio.js";
 import { money, percent, tone } from "../lib/format.js";
 import { useSettings } from "../settings.jsx";
 
+// "2:14 PM" today, "Dec 24, 2:14 PM" on another day.
+function clockTime(date) {
+    const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    if (date.toDateString() === new Date().toDateString()) return time;
+    return `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
+}
+
 function Stat({ label, children }) {
     return (
         <div className="min-w-0">
@@ -18,7 +25,7 @@ function Stat({ label, children }) {
 // close, then the total gain, cash, positions and which accounts count.
 export default function SummaryWidget({ editing, onHide }) {
     const { settings } = useSettings();
-    const { accounts, hiddenAccounts, connectBrokerage, connecting, broker } = useContext(PortfolioContext);
+    const { accounts, hiddenAccounts, connectBrokerage, connecting, broker, positionsAsOf } = useContext(PortfolioContext);
     const { totals } = usePortfolioRows();
     const hidden = settings.hideBalances;
     const hiddenCount = accounts.filter((account) => hiddenAccounts.includes(account.id)).length;
@@ -30,6 +37,15 @@ export default function SummaryWidget({ editing, onHide }) {
         >
             <div className="flex items-start justify-between gap-3">
                 <div className="text-[13px] text-muted">Portfolio value{scope}</div>
+                {accounts.length > 0 && (positionsAsOf || broker.loading) && (
+                    <div
+                        className="num shrink-0 text-[13px] text-muted"
+                        title="When SnapTrade last read your positions from the brokerage. Checked again every 5 minutes while this page is open."
+                    >
+                        {positionsAsOf ? `Positions as of ${clockTime(positionsAsOf)}` : ""}
+                        {broker.loading && (positionsAsOf ? " · updating…" : "Updating…")}
+                    </div>
+                )}
                 {editing && onHide && (
                     <button onMouseDown={(event) => event.stopPropagation()} onClick={onHide} className="shrink-0 text-xs text-muted hover:text-fg">
                         Hide
