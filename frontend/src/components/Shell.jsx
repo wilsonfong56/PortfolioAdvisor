@@ -62,7 +62,13 @@ export default function Shell() {
                     {!collapsed && (
                         <div className="flex items-center gap-2 px-2 text-xs text-rail-muted">
                             <span className={`h-1.5 w-1.5 rounded-full ${synced ? "bg-up" : "bg-faint"}`} />
-                            {synced ? `${connections.length} brokerage${connections.length > 1 ? "s" : ""} synced` : "No brokerage linked"}
+                            {synced
+                                ? broker.loading
+                                    ? "Updating from your brokerage…"
+                                    : `${connections.length} brokerage${connections.length > 1 ? "s" : ""} synced`
+                                : broker.loading
+                                  ? "Checking for a brokerage…"
+                                  : "No brokerage linked"}
                         </div>
                     )}
                     <IconButton

@@ -18,6 +18,19 @@ const CONNECT_STARTED_KEY = "marketmentor.connectStartedWith";
 const STORAGE_KEY = "marketmentor.manualHoldings";
 // Brokerage accounts the visitor switched off; their positions are left out everywhere.
 const HIDDEN_ACCOUNTS_KEY = "marketmentor.hiddenAccounts";
+// The last brokerage sync and prices, kept in this browser so a refresh shows the
+// portfolio at once while the fresh sync runs (SnapTrade takes a few seconds).
+const BROKER_CACHE_KEY = "marketmentor.brokerCache";
+const QUOTE_CACHE_KEY = "marketmentor.quoteCache";
+
+function loadObject(key) {
+    try {
+        const value = JSON.parse(localStorage.getItem(key));
+        return value && typeof value === "object" ? value : null;
+    } catch {
+        return null;
+    }
+}
 const QUOTE_REFRESH_MS = 60_000;
 const STOCK_KINDS = ["stock", "etf", "adr"];
 
@@ -66,12 +79,13 @@ export function describeHolding(holding) {
 export const PortfolioProvider = ({ children }) => {
     const [manualHoldings, setManualHoldings] = useState(() => loadList(STORAGE_KEY));
     const [hiddenAccounts, setHiddenAccounts] = useState(() => loadList(HIDDEN_ACCOUNTS_KEY));
-    const [accounts, setAccounts] = useState([]);
-    const [brokerPositions, setBrokerPositions] = useState([]);
-    const [connections, setConnections] = useState([]);
-    const [broker, setBroker] = useState({ available: false, registered: false, loading: true, error: null });
+    const [cached] = useState(() => loadObject(BROKER_CACHE_KEY));
+    const [accounts, setAccounts] = useState(() => cached?.accounts || []);
+    const [brokerPositions, setBrokerPositions] = useState(() => cached?.positions || []);
+    const [connections, setConnections] = useState(() => cached?.connections || []);
+    const [broker, setBroker] = useState(() => ({ available: Boolean(cached), registered: Boolean(cached), loading: true, error: null }));
     const [syncNotice, setSyncNotice] = useState(null);
-    const [quotes, setQuotes] = useState({});
+    const [quotes, setQuotes] = useState(() => loadObject(QUOTE_CACHE_KEY) || {});
     const manualRef = useRef(manualHoldings);
     manualRef.current = manualHoldings;
 
@@ -108,10 +122,21 @@ export const PortfolioProvider = ({ children }) => {
     const refreshBroker = useCallback(async () => {
         setBroker((previous) => ({ ...previous, loading: true, error: null }));
         try {
-            const status = await getBrokerStatus();
+            // Both requests at once: the holdings call answers empty for a visitor
+            // with no brokerage, so it doesn't have to wait for the status.
+            const [status, held] = await Promise.all([getBrokerStatus(), getBrokerHoldings().catch((error) => ({ error }))]);
             let result = { positions: [], connections: [], accounts: [] };
             if (status.available && status.registered) {
-                result = await getBrokerHoldings();
+                if (held.error) throw held.error;
+                result = held;
+            }
+            if ((result.connections || []).length) {
+                localStorage.setItem(
+                    BROKER_CACHE_KEY,
+                    JSON.stringify({ positions: result.positions || [], connections: result.connections, accounts: result.accounts || [] }),
+                );
+            } else {
+                localStorage.removeItem(BROKER_CACHE_KEY);
             }
             setBrokerPositions(result.positions || []);
             setConnections(result.connections || []);
@@ -219,7 +244,11 @@ export const PortfolioProvider = ({ children }) => {
         let cancelled = false;
         const load = () =>
             getQuotes(quotedSymbols)
-                .then((result) => !cancelled && setQuotes(result.quotes))
+                .then((result) => {
+                    if (cancelled) return;
+                    setQuotes(result.quotes);
+                    localStorage.setItem(QUOTE_CACHE_KEY, JSON.stringify(result.quotes));
+                })
                 .catch(() => {});
         load();
         const timer = setInterval(load, QUOTE_REFRESH_MS);

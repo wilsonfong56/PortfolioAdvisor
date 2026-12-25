@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -168,70 +169,90 @@ def holdings():
         return jsonify(connections=[], accounts=[], positions=[])
     from snaptrade_client import ApiException
 
-    client = snaptrade_client()
     user = {"user_id": credentials["user_id"], "user_secret": credentials["user_secret"]}
-    try:
-        # A visitor can connect several brokerages; each connection has its own name.
-        connections = []
-        for connection in client.connections.list_brokerage_authorizations(**user).body or []:
-            brokerage = connection.get("brokerage") or {}
-            connections.append(
-                {
-                    "id": str(connection["id"]),
-                    "institution": brokerage.get("display_name") or brokerage.get("name") or connection.get("name") or "Brokerage",
-                    "disabled": bool(connection.get("disabled")),
-                }
-            )
-        institution_by_connection = {connection["id"]: connection["institution"] for connection in connections}
 
-        accounts = client.account_information.list_all_user_accounts(**user).body.get("results", [])
-        investment_accounts = [account for account in accounts if account.get("kind") == "investment"]
-        positions = []
-        account_rows = []
-        for account in investment_accounts:
-            institution = institution_by_connection.get(str(account.get("connection_id"))) or account.get("institution_name") or "Brokerage"
-            label = account.get("display_name") or account.get("name") or institution
-            account_row = {
-                "id": str(account["id"]),
-                "name": label,
-                "type": account.get("raw_type"),
-                "number": account.get("masked_account_number"),  # already masked by SnapTrade, e.g. ****1234
-                "institution": institution,
-                "connection_id": str(account.get("connection_id")),
-                "positions": 0,
-            }
-            account_rows.append(account_row)
-            result = client.account_information.get_all_account_positions(account_id=account["id"], **user)
-            for position in result.body.get("results", []):
-                instrument = position.get("instrument") or {}
-                if instrument.get("kind") == "cash" or not instrument.get("symbol"):
-                    continue
-                positions.append(describe_position(position, label, institution, account_row["id"]))
-                account_row["positions"] += 1
-            # Uninvested cash isn't a position; it comes from the balances call, one row
-            # per currency. Counted as a "Cash" line worth $1 per dollar so totals match
-            # the brokerage. Only US dollars: other currencies would need conversion.
-            cash = 0.0
-            for balance in client.account_information.get_user_account_balance(account_id=account["id"], **user).body or []:
-                currency = ((balance.get("currency") or {}).get("code") or "USD").upper()
-                if currency == "USD" and balance.get("cash") is not None:
-                    cash += float(balance["cash"])
-            account_row["cash"] = round(cash, 2)
-            if abs(cash) >= 0.005:
-                positions.append(
+    # Each SnapTrade call is a network round trip, so independent calls run side by
+    # side: the connection list with the account list, then every account's positions
+    # and balances at once. Done one after another, a refresh with several accounts
+    # took 2 + 2 x accounts round trips before anything could show.
+    def call(method, **kwargs):
+        client = snaptrade_client()  # one client per thread
+        group, name = method.split(".")
+        return getattr(getattr(client, group), name)(**user, **kwargs).body
+
+    try:
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            authorizations_job = pool.submit(call, "connections.list_brokerage_authorizations")
+            accounts_job = pool.submit(call, "account_information.list_all_user_accounts")
+            accounts = (accounts_job.result() or {}).get("results", [])
+            investment_accounts = [account for account in accounts if account.get("kind") == "investment"]
+            position_jobs = [
+                pool.submit(call, "account_information.get_all_account_positions", account_id=account["id"])
+                for account in investment_accounts
+            ]
+            balance_jobs = [
+                pool.submit(call, "account_information.get_user_account_balance", account_id=account["id"])
+                for account in investment_accounts
+            ]
+
+            # A visitor can connect several brokerages; each connection has its own name.
+            connections = []
+            for connection in authorizations_job.result() or []:
+                brokerage = connection.get("brokerage") or {}
+                connections.append(
                     {
-                        "symbol": "Cash",
-                        "kind": "cash",
-                        "description": "Uninvested cash (USD)",
-                        "shares": round(cash, 2),
-                        "average_cost": 1.0,
-                        "broker_price": 1.0,
-                        "account": label,
-                        "account_id": account_row["id"],
-                        "institution": institution,
-                        "multiplier": 1,
+                        "id": str(connection["id"]),
+                        "institution": brokerage.get("display_name") or brokerage.get("name") or connection.get("name") or "Brokerage",
+                        "disabled": bool(connection.get("disabled")),
                     }
                 )
+            institution_by_connection = {connection["id"]: connection["institution"] for connection in connections}
+
+            positions = []
+            account_rows = []
+            for account, position_job, balance_job in zip(investment_accounts, position_jobs, balance_jobs):
+                institution = institution_by_connection.get(str(account.get("connection_id"))) or account.get("institution_name") or "Brokerage"
+                label = account.get("display_name") or account.get("name") or institution
+                account_row = {
+                    "id": str(account["id"]),
+                    "name": label,
+                    "type": account.get("raw_type"),
+                    "number": account.get("masked_account_number"),  # already masked by SnapTrade, e.g. ****1234
+                    "institution": institution,
+                    "connection_id": str(account.get("connection_id")),
+                    "positions": 0,
+                }
+                account_rows.append(account_row)
+                for position in (position_job.result() or {}).get("results", []):
+                    instrument = position.get("instrument") or {}
+                    if instrument.get("kind") == "cash" or not instrument.get("symbol"):
+                        continue
+                    positions.append(describe_position(position, label, institution, account_row["id"]))
+                    account_row["positions"] += 1
+                # Uninvested cash isn't a position; it comes from the balances call, one row
+                # per currency. Counted as a "Cash" line worth $1 per dollar so totals match
+                # the brokerage. Only US dollars: other currencies would need conversion.
+                cash = 0.0
+                for balance in balance_job.result() or []:
+                    currency = ((balance.get("currency") or {}).get("code") or "USD").upper()
+                    if currency == "USD" and balance.get("cash") is not None:
+                        cash += float(balance["cash"])
+                account_row["cash"] = round(cash, 2)
+                if abs(cash) >= 0.005:
+                    positions.append(
+                        {
+                            "symbol": "Cash",
+                            "kind": "cash",
+                            "description": "Uninvested cash (USD)",
+                            "shares": round(cash, 2),
+                            "average_cost": 1.0,
+                            "broker_price": 1.0,
+                            "account": label,
+                            "account_id": account_row["id"],
+                            "institution": institution,
+                            "multiplier": 1,
+                        }
+                    )
     except ApiException as error:
         return jsonify(error=f"SnapTrade: {snaptrade_error_message(error)}"), 502
     for connection in connections:
