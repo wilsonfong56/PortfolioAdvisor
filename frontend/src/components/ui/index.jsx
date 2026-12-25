@@ -57,6 +57,7 @@ export function Segmented({ value, onChange, options, size = "md" }) {
                 <button
                     key={option.value}
                     onClick={() => onChange(option.value)}
+                    aria-pressed={value === option.value}
                     className={`rounded px-2.5 font-medium transition-colors ${size === "sm" ? "h-6 text-2xs" : "h-7 text-xs"} ${
                         value === option.value ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
                     }`}

@@ -44,6 +44,7 @@ const DEFAULTS = {
     columns: { source: true, quantity: true, avgCost: true, price: true, marketValue: true, dayChange: true, totalGain: true, weight: true },
     sort: { key: "marketValue", direction: "desc" },
     groupBy: "none",
+    gainUnit: "dollar", // Today and Total gain columns: "dollar" or "percent"
     allocationBy: "holding",
     dashboardLayout: null, // null = the default layout (see pages/DashboardPage.jsx)
     hiddenWidgets: ["sentiment", "indices", "movers"], // widgets off the dashboard until added back

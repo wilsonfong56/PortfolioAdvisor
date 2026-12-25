@@ -2,15 +2,28 @@ import React, { useContext, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, Columns3, Layers, MoreHorizontal, Plus, Table2, Wallet } from "lucide-react";
 import { PortfolioContext } from "../components/PortfolioContext.jsx";
-import { Button, Empty, IconButton, MenuItem, MenuLabel, Modal, Popover, Switch, Widget, inputClass } from "../components/ui/index.jsx";
+import { Button, Empty, IconButton, MenuItem, MenuLabel, Modal, Popover, Segmented, Switch, Widget, inputClass } from "../components/ui/index.jsx";
 import { usePortfolioRows } from "../lib/portfolio.js";
 import { money, percent, quantity, tone } from "../lib/format.js";
 import { HOLDING_COLUMNS, useSettings } from "../settings.jsx";
 
 const SYMBOL_PATTERN = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
+// A gain cell: the chosen unit ($ or %) on top, the other one small underneath.
+function Gain({ amount, pct, unit, hidden }) {
+    const dollars = money(amount, { hidden, signed: true });
+    const percents = percent(pct);
+    return (
+        <div className={tone(amount)}>
+            <div>{unit === "percent" ? percents : dollars}</div>
+            <div className="text-2xs opacity-80">{unit === "percent" ? dollars : percents}</div>
+        </div>
+    );
+}
+
 // One entry per optional column: how to sort it and how to draw its cell.
-function columnSpecs(hidden) {
+// The Today and Total gain columns show and sort by the unit picked in the header.
+function columnSpecs(hidden, unit) {
     return {
         source: {
             sort: (row) => row.account || row.source,
@@ -36,22 +49,12 @@ function columnSpecs(hidden) {
         },
         marketValue: { sort: (row) => row.marketValue, cell: (row) => <span className="font-medium text-fg">{money(row.marketValue, { hidden })}</span> },
         dayChange: {
-            sort: (row) => row.dayPercent,
-            cell: (row) => (
-                <div className={tone(row.dayChange)}>
-                    <div>{money(row.dayChange, { hidden, signed: true })}</div>
-                    <div className="text-2xs opacity-80">{percent(row.dayPercent)}</div>
-                </div>
-            ),
+            sort: (row) => (unit === "percent" ? row.dayPercent : row.dayChange),
+            cell: (row) => <Gain amount={row.dayChange} pct={row.dayPercent} unit={unit} hidden={hidden} />,
         },
         totalGain: {
-            sort: (row) => row.totalPercent,
-            cell: (row) => (
-                <div className={tone(row.totalGain)}>
-                    <div>{money(row.totalGain, { hidden, signed: true })}</div>
-                    <div className="text-2xs opacity-80">{percent(row.totalPercent)}</div>
-                </div>
-            ),
+            sort: (row) => (unit === "percent" ? row.totalPercent : row.totalGain),
+            cell: (row) => <Gain amount={row.totalGain} pct={row.totalPercent} unit={unit} hidden={hidden} />,
         },
         weight: {
             sort: (row) => row.weight,
@@ -202,7 +205,8 @@ export default function HoldingsWidget({ editing, onHide }) {
     const navigate = useNavigate();
     const [adding, setAdding] = useState(false);
     const [selling, setSelling] = useState(null);
-    const specs = columnSpecs(settings.hideBalances);
+    const unit = settings.gainUnit === "percent" ? "percent" : "dollar";
+    const specs = columnSpecs(settings.hideBalances, unit);
     const columns = HOLDING_COLUMNS.filter((column) => settings.columns[column.id]);
     const cellPadding = settings.density === "compact" ? "py-1.5" : "py-3";
 
@@ -232,9 +236,9 @@ export default function HoldingsWidget({ editing, onHide }) {
             day: members.reduce((sum, row) => sum + (row.dayChange || 0), 0),
             gain: members.reduce((sum, row) => sum + (row.totalGain || 0), 0),
         }));
-        // specs only depends on hideBalances, which doesn't change the order
+        // specs depends on hideBalances (no effect on order) and the gain unit
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [rows, settings.sort, settings.groupBy]);
+    }, [rows, settings.sort, settings.groupBy, unit]);
 
     const sortBy = (key) =>
         update((previous) => ({
@@ -256,6 +260,16 @@ export default function HoldingsWidget({ editing, onHide }) {
 
     const actions = (
         <>
+            <span title="Show today's change and total gain in dollars or percent, and sort by it" className="mr-1">
+                <Segmented
+                    value={unit}
+                    onChange={(gainUnit) => update({ gainUnit })}
+                    options={[
+                        { value: "dollar", label: "$" },
+                        { value: "percent", label: "%" },
+                    ]}
+                />
+            </span>
             <Popover
                 width="w-48"
                 trigger={({ toggle, open }) => (
@@ -348,7 +362,12 @@ export default function HoldingsWidget({ editing, onHide }) {
                                                 </span>
                                                 <span className="flex gap-4">
                                                     <span className="text-fg">{money(group.value, { hidden: settings.hideBalances })}</span>
-                                                    <span className={tone(group.day)}>{money(group.day, { hidden: settings.hideBalances, signed: true })} today</span>
+                                                    <span className={tone(group.day)}>
+                                                        {unit === "percent" && group.value - group.day
+                                                            ? percent((group.day / (group.value - group.day)) * 100)
+                                                            : money(group.day, { hidden: settings.hideBalances, signed: true })}{" "}
+                                                        today
+                                                    </span>
                                                 </span>
                                             </div>
                                         </td>

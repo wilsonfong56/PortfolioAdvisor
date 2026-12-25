@@ -14,7 +14,8 @@ export function money(value, { hidden = false, signed = false, compact = false }
 
 export function percent(value, { signed = true, digits = 2 } = {}) {
     if (value == null || Number.isNaN(value)) return "—";
-    return `${signed && value > 0 ? "+" : ""}${value.toFixed(digits)}%`;
+    const sign = value < 0 ? "−" : signed && value > 0 ? "+" : "";
+    return `${sign}${Math.abs(value).toFixed(digits)}%`;
 }
 
 export function compactNumber(value) {
