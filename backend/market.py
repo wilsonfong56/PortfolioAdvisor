@@ -132,6 +132,12 @@ def get_peers(symbol):
     return [peer for peer in peers if peer != symbol and peer.isalpha()][:8]
 
 
+def web_url(value):
+    """Only plain web links reach the page (no javascript: or data: URLs)."""
+    value = str(value or "")
+    return value if value.startswith(("https://", "http://")) else None
+
+
 def get_company_news(symbol, limit=6):
     today = date.today()
     items = finnhub_get(
@@ -144,8 +150,8 @@ def get_company_news(symbol, limit=6):
             "headline": item.get("headline"),
             "summary": item.get("summary"),
             "source": item.get("source"),
-            "url": item.get("url"),
-            "image": item.get("image"),
+            "url": web_url(item.get("url")),
+            "image": web_url(item.get("image")),
             "published": item.get("datetime"),
         }
         for item in items[:limit]

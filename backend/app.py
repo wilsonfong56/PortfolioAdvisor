@@ -20,6 +20,13 @@ def create_app():
     # request.host_url is https and the brokerage cookie gets the Secure flag.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
     app.before_request(require_sign_in)
+
+    @app.after_request
+    def no_store(response):
+        # API answers carry personal data (holdings, balances); never let a browser
+        # or shared cache keep them.
+        response.headers.setdefault("Cache-Control", "no-store")
+        return response
     app.register_blueprint(auth_routes, url_prefix="/api/auth")
     app.register_blueprint(market_routes, url_prefix="/api")
     app.register_blueprint(broker_routes, url_prefix="/api/broker")
