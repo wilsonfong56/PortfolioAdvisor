@@ -13,3 +13,5 @@
 5. **How it relates**: the frontend calls these routes on the same origin (`/api/...`); in development Vite proxies `/api` to port 5050.
 
 Limits worth knowing: SnapTrade's free plan allows 5 brokerage connections in total across all users ($100/month Launch plan beyond that), and its test keys show a "Sandbox" brokerage with fake data. The Finnhub cache is per server instance.
+
+SnapTrade data freshness (docs read 2026-12-25: snaptrade.com/pricing, docs.snaptrade.com/docs/realtime-data and /docs/syncing): on real-time plans (the free Build plan lists "Real-time data") holdings endpoints fetch from the brokerage when called; on Launch Daily, holdings are cached and refreshed once a day (timing varies by brokerage), and a manual `POST /authorizations/{id}/refresh` is queued asynchronously and billed ($0.05 per connection per sync on Daily). Positions carry `data_freshness.as_of`; list accounts carries `sync_status`. Webhook `ACCOUNT_HOLDINGS_UPDATED` fires after daily and manual syncs. `get_partner_info` does not say which plan the keys are on. Robinhood, Fidelity, Schwab, E*Trade, Webull and Public are flagged `is_real_time_connection: true`; Vanguard is not.
