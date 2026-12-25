@@ -4,8 +4,11 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 // Components read and change them through useSettings().
 
 const STORAGE_KEY = "marketmentor.settings";
+const LOOK_VERSION = 2;
 
+// Each accent may carry a dark-theme colour and the text colour that sits on it.
 export const ACCENTS = {
+    ink: { label: "Ink", rgb: "31 58 122", dark: "140 166 222", darkOn: "10 14 24" },
     blue: { label: "Blue", rgb: "59 130 246" },
     violet: { label: "Violet", rgb: "139 92 246" },
     emerald: { label: "Emerald", rgb: "16 185 129" },
@@ -16,8 +19,8 @@ export const ACCENTS = {
 
 // Blue/orange is the colorblind-friendly alternative to green/red.
 export const GAIN_COLORS = {
-    "green-red": { label: "Green / red", up: "38 194 129", down: "239 83 80" },
-    "blue-orange": { label: "Blue / orange", up: "56 140 237", down: "240 120 40" },
+    "green-red": { label: "Green / red", up: "47 125 91", down: "181 69 47", darkUp: "84 190 138", darkDown: "240 122 103" },
+    "blue-orange": { label: "Blue / orange", up: "37 99 190", down: "196 98 22", darkUp: "96 156 240", darkDown: "240 140 70" },
 };
 
 export const HOLDING_COLUMNS = [
@@ -32,8 +35,8 @@ export const HOLDING_COLUMNS = [
 ];
 
 const DEFAULTS = {
-    theme: "dark",
-    accent: "blue",
+    theme: "light",
+    accent: "ink",
     gainColors: "green-red",
     density: "compact",
     hideBalances: false,
@@ -43,15 +46,27 @@ const DEFAULTS = {
     groupBy: "none",
     allocationBy: "holding",
     dashboardLayout: null, // null = the default layout (see pages/DashboardPage.jsx)
-    hiddenWidgets: ["sentiment", "indices"], // widgets off the dashboard until added back
+    hiddenWidgets: ["sentiment", "indices", "movers"], // widgets off the dashboard until added back
     watchlist: ["SPY", "QQQ", "NVDA", "AAPL", "MSFT"],
     focusSymbol: null,
+    lookVersion: LOOK_VERSION,
 };
 
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
         if (!saved || typeof saved !== "object") return DEFAULTS;
+        // The 2026-12-24 redesign: move saved settings onto the new look once
+        // (light theme, ink accent, the new default layout), keeping everything else.
+        if (saved.lookVersion !== LOOK_VERSION) {
+            Object.assign(saved, {
+                lookVersion: LOOK_VERSION,
+                theme: DEFAULTS.theme,
+                accent: DEFAULTS.accent,
+                dashboardLayout: null,
+                hiddenWidgets: [...new Set([...(saved.hiddenWidgets || []), "movers"])],
+            });
+        }
         return { ...DEFAULTS, ...saved, columns: { ...DEFAULTS.columns, ...(saved.columns || {}) } };
     } catch {
         return DEFAULTS;
@@ -71,10 +86,13 @@ export function SettingsProvider({ children }) {
     useEffect(() => {
         const root = document.documentElement;
         root.dataset.theme = settings.theme;
-        root.style.setProperty("--accent", (ACCENTS[settings.accent] || ACCENTS.blue).rgb);
+        const dark = settings.theme === "dark";
+        const accent = ACCENTS[settings.accent] || ACCENTS.ink;
+        root.style.setProperty("--accent", (dark && accent.dark) || accent.rgb);
+        root.style.setProperty("--on-accent", (dark && accent.darkOn) || "255 255 255");
         const gains = GAIN_COLORS[settings.gainColors] || GAIN_COLORS["green-red"];
-        root.style.setProperty("--up", gains.up);
-        root.style.setProperty("--down", gains.down);
+        root.style.setProperty("--up", dark ? gains.darkUp : gains.up);
+        root.style.setProperty("--down", dark ? gains.darkDown : gains.down);
     }, [settings.theme, settings.accent, settings.gainColors]);
 
     const update = useCallback((changes) => {

@@ -328,8 +328,8 @@ export default function HoldingsWidget({ editing, onHide }) {
                     </div>
                 </Empty>
             ) : (
-                <table className="num w-full text-xs">
-                    <thead className="sticky top-0 z-10 bg-surface text-2xs uppercase tracking-wider text-faint shadow-[0_1px_0_rgb(var(--line))]">
+                <table className="num w-full text-[13px]">
+                    <thead className="sticky top-0 z-10 bg-surface text-xs font-medium text-muted shadow-[0_1px_0_rgb(var(--line))]">
                         <tr>
                             {header("symbol", "Holding", "left")}
                             {columns.map((column) => header(column.id, column.label, specs[column.id].align))}
@@ -343,7 +343,7 @@ export default function HoldingsWidget({ editing, onHide }) {
                                     <tr className="bg-raised/60">
                                         <td colSpan={columns.length + 2} className="px-3 py-1.5">
                                             <div className="flex items-center justify-between text-2xs">
-                                                <span className="font-semibold uppercase tracking-wider text-muted">
+                                                <span className="font-semibold text-muted">
                                                     {group.name} <span className="font-normal text-faint">· {group.rows.length}</span>
                                                 </span>
                                                 <span className="flex gap-4">
@@ -370,7 +370,7 @@ export default function HoldingsWidget({ editing, onHide }) {
                                                 }}
                                                 className="text-left"
                                             >
-                                                <div className="whitespace-nowrap font-mono text-[13px] font-medium text-fg hover:text-accent">{row.label.title}</div>
+                                                <div className="whitespace-nowrap text-[14px] font-semibold text-fg hover:text-accent">{row.label.title}</div>
                                                 {row.label.subtitle && <div className="whitespace-nowrap text-2xs text-faint">{row.label.subtitle}</div>}
                                             </button>
                                         </td>

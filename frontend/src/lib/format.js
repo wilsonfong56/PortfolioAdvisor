@@ -6,7 +6,7 @@ const MASK = "••••";
 export function money(value, { hidden = false, signed = false, compact = false } = {}) {
     if (value == null || Number.isNaN(value)) return "—";
     if (hidden) return MASK;
-    const sign = value < 0 ? "-" : signed && value > 0 ? "+" : "";
+    const sign = value < 0 ? "−" : signed && value > 0 ? "+" : "";
     const abs = Math.abs(value);
     if (compact && abs >= 1e3) return `${sign}$${compactNumber(abs)}`;
     return `${sign}$${abs.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

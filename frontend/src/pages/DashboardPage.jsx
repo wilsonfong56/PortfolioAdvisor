@@ -11,6 +11,7 @@ import AccountsWidget from "../widgets/AccountsWidget.jsx";
 import AllocationWidget from "../widgets/AllocationWidget.jsx";
 import AssistantWidget from "../widgets/AssistantWidget.jsx";
 import ChartWidget from "../widgets/ChartWidget.jsx";
+import ContributionWidget from "../widgets/ContributionWidget.jsx";
 import HoldingsWidget from "../widgets/HoldingsWidget.jsx";
 import IndicesWidget from "../widgets/IndicesWidget.jsx";
 import MoversWidget from "../widgets/MoversWidget.jsx";
@@ -24,17 +25,18 @@ const Grid = WidthProvider(Responsive);
 // Every widget the dashboard can show, with its default place on a 12-column grid
 // (x, y, w, h in grid cells; one row is ROW_HEIGHT pixels).
 const WIDGETS = {
-    summary: { label: "Summary", component: SummaryWidget, place: { x: 0, y: 0, w: 12, h: 3 }, min: { minW: 4, minH: 3 } },
-    holdings: { label: "Holdings", component: HoldingsWidget, place: { x: 0, y: 3, w: 8, h: 12 }, min: { minW: 4, minH: 5 } },
-    allocation: { label: "Allocation", component: AllocationWidget, place: { x: 8, y: 3, w: 4, h: 6 }, min: { minW: 3, minH: 5 } },
-    movers: { label: "Today's movers", component: MoversWidget, place: { x: 8, y: 9, w: 4, h: 6 }, min: { minW: 3, minH: 4 } },
-    chart: { label: "Chart", component: ChartWidget, place: { x: 0, y: 15, w: 8, h: 12 }, min: { minW: 4, minH: 7 } },
-    assistant: { label: "Assistant", component: AssistantWidget, place: { x: 8, y: 15, w: 4, h: 12 }, min: { minW: 3, minH: 7 } },
-    watchlist: { label: "Watchlist", component: WatchlistWidget, place: { x: 0, y: 27, w: 3, h: 9 }, min: { minW: 2, minH: 4 } },
-    news: { label: "News", component: NewsWidget, place: { x: 3, y: 27, w: 5, h: 9 }, min: { minW: 3, minH: 4 } },
-    accounts: { label: "Accounts", component: AccountsWidget, place: { x: 8, y: 27, w: 4, h: 9 }, min: { minW: 3, minH: 4 } },
-    sentiment: { label: "Fear & Greed", component: SentimentWidget, place: { x: 0, y: 36, w: 6, h: 6 }, min: { minW: 3, minH: 5 } },
-    indices: { label: "Indices", component: IndicesWidget, place: { x: 6, y: 36, w: 6, h: 4 }, min: { minW: 3, minH: 3 } },
+    summary: { label: "Summary", component: SummaryWidget, place: { x: 0, y: 0, w: 7, h: 6 }, min: { minW: 4, minH: 5 } },
+    contribution: { label: "What moved today", component: ContributionWidget, place: { x: 7, y: 0, w: 5, h: 6 }, min: { minW: 3, minH: 5 } },
+    holdings: { label: "Holdings", component: HoldingsWidget, place: { x: 0, y: 6, w: 8, h: 13 }, min: { minW: 4, minH: 5 } },
+    allocation: { label: "Allocation", component: AllocationWidget, place: { x: 8, y: 6, w: 4, h: 7 }, min: { minW: 3, minH: 5 } },
+    accounts: { label: "Accounts", component: AccountsWidget, place: { x: 8, y: 13, w: 4, h: 6 }, min: { minW: 3, minH: 4 } },
+    chart: { label: "Chart", component: ChartWidget, place: { x: 0, y: 19, w: 8, h: 12 }, min: { minW: 4, minH: 7 } },
+    assistant: { label: "Assistant", component: AssistantWidget, place: { x: 8, y: 19, w: 4, h: 12 }, min: { minW: 3, minH: 7 } },
+    watchlist: { label: "Watchlist", component: WatchlistWidget, place: { x: 0, y: 31, w: 3, h: 9 }, min: { minW: 2, minH: 4 } },
+    news: { label: "News", component: NewsWidget, place: { x: 3, y: 31, w: 5, h: 9 }, min: { minW: 3, minH: 4 } },
+    movers: { label: "Today's movers (%)", component: MoversWidget, place: { x: 8, y: 31, w: 4, h: 6 }, min: { minW: 3, minH: 4 } },
+    sentiment: { label: "Fear & Greed", component: SentimentWidget, place: { x: 0, y: 40, w: 6, h: 6 }, min: { minW: 3, minH: 5 } },
+    indices: { label: "Indices", component: IndicesWidget, place: { x: 6, y: 40, w: 6, h: 4 }, min: { minW: 3, minH: 3 } },
 };
 const COLS = { lg: 12, md: 10, sm: 6, xs: 1 };
 const BREAKPOINTS = { lg: 1200, md: 960, sm: 640, xs: 0 };
@@ -51,7 +53,7 @@ function defaultLayouts(ids) {
             .sort((a, b) => a.y - b.y || a.x - b.x)
             .map((item) => {
                 // On narrow screens the summary's four numbers wrap into two rows.
-                const h = item.i === "summary" ? 5 : item.h;
+                const h = item.i === "summary" ? 8 : item.h;
                 const placed = { ...item, x: 0, y, w: cols, h, minW: Math.min(item.minW, cols) };
                 y += h;
                 return placed;
@@ -83,9 +85,11 @@ export default function DashboardPage() {
         const result = {};
         for (const breakpoint of Object.keys(COLS)) {
             const savedItems = (saved[breakpoint] || []).filter((item) => visible.includes(item.i));
+            // With no saved layout, use the default places as they are; otherwise widgets
+            // the saved layout lacks (newly added or re-shown) go to the bottom.
             const missing = defaults[breakpoint]
                 .filter((item) => !savedItems.some((savedItem) => savedItem.i === item.i))
-                .map((item) => ({ ...item, y: Infinity })); // re-added widgets go to the bottom
+                .map((item) => (savedItems.length ? { ...item, y: Infinity } : item));
             result[breakpoint] = [...savedItems.map((item) => ({ ...item, ...WIDGETS[item.i].min, minW: Math.min(WIDGETS[item.i].min.minW, COLS[breakpoint]) })), ...missing];
         }
         return result;
@@ -97,11 +101,11 @@ export default function DashboardPage() {
     const hiddenList = Object.keys(WIDGETS).filter((id) => hidden.includes(id));
 
     return (
-        <div className="px-3 pb-6 pt-3">
+        <div className="px-5 pb-8 pt-4">
             <div className="mb-1 flex items-center justify-between gap-2 px-1">
                 <div>
-                    <h1 className="text-base font-semibold tracking-tight">Dashboard</h1>
-                    <p className="text-2xs text-muted">
+                    <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
+                    <p className="text-sm text-muted">
                         {editing ? "Drag widgets by their title bar, resize from the corner, hide what you don't use." : "Click a holding to chart it and see its news."}
                     </p>
                 </div>
@@ -172,7 +176,7 @@ export default function DashboardPage() {
                 breakpoints={BREAKPOINTS}
                 cols={COLS}
                 rowHeight={ROW_HEIGHT}
-                margin={[12, 12]}
+                margin={[16, 16]}
                 containerPadding={[0, 8]}
                 isDraggable={editing}
                 isResizable={editing}

@@ -29,7 +29,7 @@ export default function AccountPicker() {
             )}
         >
             <div className="flex items-center justify-between px-2 pb-1 pt-1.5">
-                <span className="text-2xs font-semibold uppercase tracking-wider text-faint">Accounts to include</span>
+                <span className="text-xs font-semibold text-muted">Accounts to include</span>
                 {shown < accounts.length && (
                     <button onClick={showAllAccounts} className="text-2xs font-medium text-accent hover:underline">
                         Show all

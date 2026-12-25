@@ -51,7 +51,10 @@ export default function ChatPanel() {
     const endRef = useRef(null);
 
     useEffect(() => {
-        endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        // Scroll only the message list: scrollIntoView would also scroll the page
+        // (the dashboard opened scrolled down to the assistant widget).
+        const list = endRef.current?.parentElement;
+        if (list) list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
     }, [messages]);
 
     const submit = (text) => {
@@ -84,7 +87,7 @@ export default function ChatPanel() {
                 {messages.map((message, index) =>
                     message.role === "user" ? (
                         <div key={index} className="flex justify-end">
-                            <div className="max-w-[85%] rounded-lg rounded-br-sm bg-accent px-3 py-2 text-sm text-white">{message.content}</div>
+                            <div className="max-w-[85%] rounded-lg rounded-br-sm bg-accent px-3 py-2 text-sm text-on-accent">{message.content}</div>
                         </div>
                     ) : (
                         <div key={index} className={`text-sm leading-relaxed ${message.error ? "text-down" : "text-fg/90"}`}>
@@ -97,9 +100,9 @@ export default function ChatPanel() {
                                 <MessageText text={message.content} />
                             ) : loading && index === messages.length - 1 ? (
                                 <span className="inline-flex gap-1 py-1">
-                                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted [animation-delay:-0.3s]" />
-                                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted [animation-delay:-0.15s]" />
-                                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted" />
+                                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-muted [animation-delay:-0.3s]" />
+                                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-muted [animation-delay:-0.15s]" />
+                                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-muted" />
                                 </span>
                             ) : null}
                         </div>
@@ -126,7 +129,7 @@ export default function ChatPanel() {
                         type="submit"
                         disabled={loading || !input.trim()}
                         aria-label="Send"
-                        className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-white disabled:opacity-40"
+                        className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-on-accent disabled:opacity-40"
                     >
                         <ArrowUp size={15} />
                     </button>

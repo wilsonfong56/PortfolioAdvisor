@@ -88,7 +88,7 @@ export default function TickerSearch() {
                 aria-label="Search a ticker or company"
                 className="h-8 w-full rounded-md border border-line bg-bg pl-8 pr-8 text-sm text-fg placeholder:text-faint focus:border-accent focus:outline-none"
             />
-            <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-line px-1.5 font-mono text-2xs text-faint">/</kbd>
+            <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-line px-1.5 text-xs font-semibold text-faint">/</kbd>
             {open && results.length > 0 && (
                 <ul className="absolute z-50 mt-1 w-full overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-xl shadow-black/30">
                     {results.map((result, index) => (
@@ -99,7 +99,7 @@ export default function TickerSearch() {
                                 onMouseEnter={() => setActive(index)}
                                 className={`flex w-full items-center gap-3 px-3 py-1.5 text-left text-sm ${index === active ? "bg-raised" : ""}`}
                             >
-                                <span className="w-16 shrink-0 font-mono font-medium text-fg">{result.symbol}</span>
+                                <span className="w-16 shrink-0 font-semibold text-fg">{result.symbol}</span>
                                 <span className="truncate text-muted">{result.name}</span>
                                 <span className="ml-auto shrink-0 text-2xs text-faint">{result.type === "ETP" ? "ETF" : result.type}</span>
                             </button>

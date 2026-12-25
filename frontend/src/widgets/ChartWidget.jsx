@@ -19,7 +19,7 @@ export default function ChartWidget({ editing, onHide }) {
                 <button
                     key={chip}
                     onClick={() => update({ focusSymbol: chip })}
-                    className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-2xs ${chip === symbol ? "bg-accent/15 text-accent" : "text-muted hover:bg-raised hover:text-fg"}`}
+                    className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold ${chip === symbol ? "bg-accent/15 text-accent" : "text-muted hover:bg-raised hover:text-fg"}`}
                 >
                     {chip}
                 </button>

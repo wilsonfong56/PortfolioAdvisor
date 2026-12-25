@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import LogoMark from "./Logo.jsx";
 import { Lock } from "lucide-react";
 import { getAuthStatus, signIn, signOut, SIGNED_OUT_EVENT } from "../api.js";
 import { Button, inputClass } from "./ui/index.jsx";
@@ -29,7 +30,7 @@ function SignInPage({ onSignedIn }) {
         <div className="flex min-h-screen items-center justify-center bg-bg px-4 text-fg">
             <form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-line bg-surface p-6">
                 <div className="mb-5 flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-sm font-bold text-white">M</span>
+                    <LogoMark size={32} />
                     <span className="font-semibold tracking-tight">MarketMentor</span>
                 </div>
                 <h1 className="flex items-center gap-2 text-lg font-semibold">

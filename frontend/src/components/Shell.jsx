@@ -8,6 +8,7 @@ import SettingsDrawer from "./SettingsDrawer.jsx";
 import TickerSearch from "./TickerSearch.jsx";
 import { Drawer, IconButton } from "./ui/index.jsx";
 import { PortfolioContext } from "./PortfolioContext.jsx";
+import LogoMark from "./Logo.jsx";
 
 const NAV = [
     { to: "/app", label: "Dashboard", icon: LayoutDashboard },
@@ -17,9 +18,9 @@ const NAV = [
 
 function Logo({ collapsed }) {
     return (
-        <Link to="/" className="flex h-12 items-center gap-2 px-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-bold text-white">M</span>
-            {!collapsed && <span className="text-sm font-semibold tracking-tight">MarketMentor</span>}
+        <Link to="/" className="flex h-14 items-center gap-2.5 px-3">
+            <LogoMark size={28} />
+            {!collapsed && <span className="text-[17px] font-bold tracking-tight">MarketMentor</span>}
         </Link>
     );
 }
@@ -38,17 +39,17 @@ export default function Shell() {
 
     return (
         <div className="flex h-full">
-            <aside className={`hidden shrink-0 flex-col border-r border-line bg-surface md:flex ${collapsed ? "w-14" : "w-52"}`}>
+            <aside className={`hidden shrink-0 flex-col bg-rail text-white md:flex ${collapsed ? "w-14" : "w-56"}`}>
                 <Logo collapsed={collapsed} />
-                <nav className="flex-1 space-y-0.5 px-2 pt-2">
+                <nav className="flex-1 space-y-0.5 px-2 pt-4">
                     {NAV.map(({ to, label, icon: Icon }) => (
                         <NavLink
                             key={to}
                             to={to}
                             title={label}
                             className={({ isActive }) =>
-                                `flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium transition-colors ${
-                                    isActive ? "bg-accent/15 text-accent" : "text-muted hover:bg-raised hover:text-fg"
+                                `flex h-10 items-center gap-3 rounded-md px-3 text-[15px] font-medium transition-colors ${
+                                    isActive ? "bg-rail-raised text-white ring-1 ring-inset ring-brass/50" : "text-rail-fg hover:bg-rail-raised/60 hover:text-white"
                                 }`
                             }
                         >
@@ -57,21 +58,25 @@ export default function Shell() {
                         </NavLink>
                     ))}
                 </nav>
-                <div className="space-y-2 border-t border-line p-2">
+                <div className="space-y-2 border-t border-white/10 p-2">
                     {!collapsed && (
-                        <div className="flex items-center gap-2 px-2 text-2xs text-muted">
+                        <div className="flex items-center gap-2 px-2 text-xs text-rail-muted">
                             <span className={`h-1.5 w-1.5 rounded-full ${synced ? "bg-up" : "bg-faint"}`} />
                             {synced ? `${connections.length} brokerage${connections.length > 1 ? "s" : ""} synced` : "No brokerage linked"}
                         </div>
                     )}
-                    <IconButton label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => update({ sidebarCollapsed: !collapsed })}>
+                    <IconButton
+                        label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                        onClick={() => update({ sidebarCollapsed: !collapsed })}
+                        className="!text-rail-muted hover:!bg-rail-raised hover:!text-white"
+                    >
                         {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
                     </IconButton>
                 </div>
             </aside>
 
             <div className="flex min-w-0 flex-1 flex-col">
-                <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-surface/80 px-3 backdrop-blur">
+                <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
                     <div className="md:hidden">
                         <Logo collapsed />
                     </div>
@@ -89,10 +94,10 @@ export default function Shell() {
                         </IconButton>
                         <button
                             onClick={() => setAssistantOpen(true)}
-                            className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-accent/15 px-3 text-sm font-medium text-accent hover:bg-accent/25"
+                            className="ml-1 inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent/90"
                         >
-                            <Sparkles size={15} /> Assistant
-                            {messages.length > 0 && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
+                            <Sparkles size={15} /> Ask the assistant
+                            {messages.length > 0 && <span className="h-1.5 w-1.5 rounded-full bg-on-accent" />}
                         </button>
                     </div>
                 </header>

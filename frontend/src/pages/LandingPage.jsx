@@ -1,4 +1,5 @@
 import React from "react";
+import LogoMark from "../components/Logo.jsx";
 import { ArrowRight, Bot, Globe2, LayoutGrid, LineChart, Link2, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -17,7 +18,7 @@ export default function LandingPage() {
             <div className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-[radial-gradient(ellipse_at_top,rgb(var(--accent)/0.18),transparent_65%)]" />
             <header className="relative mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
                 <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent font-bold text-white">M</span>
+                    <LogoMark size={32} />
                     <span className="text-lg font-semibold tracking-tight">MarketMentor</span>
                 </div>
                 <Link to="/app" className="rounded-md border border-line bg-surface px-4 py-1.5 text-sm font-medium hover:border-accent/50">
@@ -32,7 +33,7 @@ export default function LandingPage() {
                 <h1 className="text-4xl font-semibold tracking-tight text-fg md:text-5xl">Your portfolio, with an analyst beside it</h1>
                 <p className="mx-auto mt-5 max-w-xl text-lg text-muted">Track every account in one dashboard you can arrange yourself, and ask questions answered with live market data.</p>
                 <div className="mt-8 flex justify-center gap-3">
-                    <Link to="/app" className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent/90">
+                    <Link to="/app" className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2.5 text-sm font-medium text-on-accent hover:bg-accent/90">
                         Open the dashboard <ArrowRight size={16} />
                     </Link>
                     <Link to="/markets" className="inline-flex items-center rounded-md border border-line px-5 py-2.5 text-sm font-medium text-fg hover:bg-surface">

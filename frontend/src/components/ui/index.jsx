@@ -5,7 +5,7 @@ import { GripVertical, X, EyeOff } from "lucide-react";
 // Small building blocks shared by every view, styled from the theme tokens.
 
 const BUTTON_STYLES = {
-    primary: "bg-accent text-white hover:bg-accent/90",
+    primary: "bg-accent text-on-accent hover:bg-accent/90",
     outline: "border border-line text-fg hover:bg-raised",
     ghost: "text-muted hover:text-fg hover:bg-raised",
     danger: "border border-down/40 text-down hover:bg-down/10",
@@ -129,7 +129,7 @@ export function MenuItem({ children, onClick, danger = false }) {
 }
 
 export function MenuLabel({ children }) {
-    return <div className="px-2.5 pb-1 pt-2 text-2xs font-semibold uppercase tracking-wider text-faint">{children}</div>;
+    return <div className="px-2.5 pb-1 pt-2 text-xs font-semibold text-muted">{children}</div>;
 }
 
 export function Modal({ title, onClose, children }) {
@@ -190,14 +190,13 @@ export function Drawer({ open, title, subtitle, onClose, children, width = "w-[4
 
 // The frame around every dashboard widget. In edit mode the header becomes the drag
 // handle and gets a hide button.
-export function Widget({ title, icon: Icon, actions, editing = false, onHide, children, padded = true, className = "" }) {
+export function Widget({ title, actions, editing = false, onHide, children, padded = true, className = "" }) {
     return (
-        <section className={`flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface ${editing ? "ring-1 ring-accent/30" : ""} ${className}`}>
-            <header className={`flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line px-3 ${editing ? "widget-drag cursor-move select-none" : ""}`}>
+        <section className={`flex h-full flex-col overflow-hidden rounded-[10px] border border-line bg-surface ${editing ? "ring-1 ring-accent/30" : ""} ${className}`}>
+            <header className={`flex h-11 shrink-0 items-center justify-between gap-2 border-b border-line px-4 ${editing ? "widget-drag cursor-move select-none" : ""}`}>
                 <div className="flex min-w-0 items-center gap-2">
                     {editing && <GripVertical size={14} className="shrink-0 text-faint" />}
-                    {Icon && <Icon size={14} className="shrink-0 text-muted" />}
-                    <h2 className="truncate text-xs font-semibold uppercase tracking-wider text-muted">{title}</h2>
+                    <h2 className="truncate text-[15px] font-semibold text-fg">{title}</h2>
                 </div>
                 <div className="flex items-center gap-1" onMouseDown={(event) => event.stopPropagation()}>
                     {!editing && actions}

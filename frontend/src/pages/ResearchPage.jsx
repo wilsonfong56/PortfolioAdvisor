@@ -65,7 +65,7 @@ function Peers({ symbols }) {
             {symbols.map((symbol) => (
                 <li key={symbol}>
                     <button onClick={() => navigate(`/research/${symbol}`)} className="flex w-full items-center gap-2 border-b border-line/60 px-3 py-1.5 last:border-0 hover:bg-raised/60">
-                        <span className="w-16 text-left font-mono font-medium text-fg">{symbol}</span>
+                        <span className="w-16 text-left font-semibold text-fg">{symbol}</span>
                         <span className="ml-auto text-fg/90">{money(quotes[symbol]?.price)}</span>
                         <span className={`w-16 text-right ${tone(quotes[symbol]?.change)}`}>{percent(quotes[symbol]?.change_percent)}</span>
                     </button>
@@ -85,7 +85,7 @@ function Position({ symbol }) {
     const hidden = settings.hideBalances;
     return (
         <div className="rounded-lg border border-accent/30 bg-accent/5 p-3">
-            <div className="text-2xs font-semibold uppercase tracking-wider text-accent">Your position</div>
+            <div className="text-xs font-semibold text-accent">Your position</div>
             <div className="num mt-1 flex items-baseline gap-3">
                 <span className="text-lg font-semibold text-fg">{money(value, { hidden })}</span>
                 <span className={`text-sm ${tone(gain)}`}>{money(gain, { hidden, signed: true })} total</span>
@@ -143,7 +143,7 @@ export default function ResearchPage() {
             <header className="flex flex-wrap items-end justify-between gap-3 px-1">
                 <div>
                     <div className="flex items-center gap-2">
-                        <h1 className="font-mono text-2xl font-semibold tracking-tight">{symbol}</h1>
+                        <h1 className="text-2xl font-semibold tracking-tight">{symbol}</h1>
                         <button
                             onClick={toggleWatch}
                             title={watching ? "Remove from watchlist" : "Add to watchlist"}

@@ -26,7 +26,7 @@ export default function IndexTiles({ className = "" }) {
                     >
                         <div className="flex items-baseline justify-between">
                             <span className="text-xs font-medium text-muted">{name}</span>
-                            <span className="font-mono text-2xs text-faint">{symbol}</span>
+                            <span className="text-xs font-semibold text-muted">{symbol}</span>
                         </div>
                         <div className="num mt-0.5 flex items-baseline justify-between">
                             <span className="text-base font-semibold text-fg">{money(quote?.price)}</span>

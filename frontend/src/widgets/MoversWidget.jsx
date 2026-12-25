@@ -34,7 +34,7 @@ export default function MoversWidget({ editing, onHide }) {
                                     title={`${row.label.title}: ${percent(row.dayPercent)} (${money(row.dayChange, { hidden: settings.hideBalances, signed: true })})`}
                                     className="grid w-full grid-cols-[6.5rem_1fr_3.5rem] items-center gap-2 rounded px-1 py-0.5 text-xs hover:bg-raised"
                                 >
-                                    <span className="truncate text-left font-mono text-fg">{row.label.title}</span>
+                                    <span className="truncate text-left font-semibold text-fg">{row.label.title}</span>
                                     <span className="relative h-3">
                                         <span className="absolute inset-y-0 left-1/2 w-px bg-line" />
                                         <span

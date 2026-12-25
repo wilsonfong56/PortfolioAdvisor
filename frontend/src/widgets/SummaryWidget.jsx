@@ -5,56 +5,60 @@ import { usePortfolioRows } from "../lib/portfolio.js";
 import { money, percent, tone } from "../lib/format.js";
 import { useSettings } from "../settings.jsx";
 
-function Stat({ label, value, sub, valueClass = "text-fg", large = false }) {
+function Stat({ label, children }) {
     return (
-        <div className="min-w-0 px-4 py-2 first:pl-1">
-            <div className="text-2xs font-medium uppercase tracking-wider text-faint">{label}</div>
-            <div className={`num truncate font-semibold tracking-tight ${large ? "text-2xl" : "text-lg"} ${valueClass}`}>{value}</div>
-            {sub && <div className={`num text-xs ${valueClass === "text-fg" ? "text-muted" : valueClass}`}>{sub}</div>}
+        <div className="min-w-0">
+            <div className="text-[13px] text-muted">{label}</div>
+            <div className="num truncate text-xl font-semibold tracking-tight">{children}</div>
         </div>
     );
 }
 
-// The headline numbers across the top of the dashboard.
+// The headline card: what the portfolio is worth, how it changed since yesterday's
+// close, then the total gain, cash, positions and which accounts count.
 export default function SummaryWidget({ editing, onHide }) {
     const { settings } = useSettings();
     const { accounts, hiddenAccounts, connectBrokerage, connecting, broker } = useContext(PortfolioContext);
-    const { rows, totals } = usePortfolioRows();
+    const { totals } = usePortfolioRows();
     const hidden = settings.hideBalances;
     const hiddenCount = accounts.filter((account) => hiddenAccounts.includes(account.id)).length;
+    const scope = accounts.length === 0 ? "" : hiddenCount ? ` · ${accounts.length - hiddenCount} of ${accounts.length} accounts` : ` · all ${accounts.length} accounts`;
+
     return (
         <section
-            className={`flex h-full items-center overflow-hidden rounded-xl border border-line bg-surface px-3 ${editing ? "widget-drag cursor-move ring-1 ring-accent/30" : ""}`}
+            className={`flex h-full flex-col overflow-hidden rounded-[10px] border border-line bg-surface px-5 py-4 ${editing ? "widget-drag cursor-move ring-1 ring-accent/30" : ""}`}
         >
-            <div className="grid w-full grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
-                <Stat label="Portfolio value" value={money(totals.value, { hidden })} sub={totals.cash ? `${totals.positions} positions · ${money(totals.cash, { hidden })} cash` : `${totals.positions} positions`} large />
-                <Stat label="Today" value={money(totals.day, { hidden, signed: true })} sub={percent(totals.dayPercent)} valueClass={tone(totals.day)} />
-                <Stat label="Total gain" value={money(totals.gain, { hidden, signed: true })} sub={percent(totals.gainPercent)} valueClass={tone(totals.gain)} />
-                {accounts.length > 0 ? (
-                    <div className="min-w-0 px-4 py-2">
-                        <div className="text-2xs font-medium uppercase tracking-wider text-faint">Showing</div>
-                        <AccountPicker />
-                        <div className="text-xs text-muted">
-                            {hiddenCount ? `${hiddenCount} hidden from every total` : "Click to choose which accounts count"}
-                        </div>
-                    </div>
-                ) : (
-                    <div className="min-w-0 px-4 py-2">
-                        <div className="text-2xs font-medium uppercase tracking-wider text-faint">Accounts</div>
-                        <div className="text-lg font-semibold tracking-tight text-fg">None linked</div>
-                        {broker.available && (
-                            <button onClick={connectBrokerage} disabled={connecting} className="text-xs font-medium text-accent hover:underline disabled:opacity-60">
-                                {connecting ? "Opening SnapTrade…" : "Connect a brokerage"}
-                            </button>
-                        )}
-                    </div>
+            <div className="flex items-start justify-between gap-3">
+                <div className="text-[13px] text-muted">Portfolio value{scope}</div>
+                {editing && onHide && (
+                    <button onMouseDown={(event) => event.stopPropagation()} onClick={onHide} className="shrink-0 text-xs text-muted hover:text-fg">
+                        Hide
+                    </button>
                 )}
             </div>
-            {editing && onHide && (
-                <button onMouseDown={(event) => event.stopPropagation()} onClick={onHide} className="ml-2 shrink-0 text-xs text-muted hover:text-fg">
-                    Hide
-                </button>
-            )}
+            <div className="num mt-0.5 truncate text-[44px] font-semibold leading-tight tracking-tight">{money(totals.value, { hidden })}</div>
+            <div className={`num text-[17px] font-semibold ${tone(totals.day)}`}>
+                {money(totals.day, { hidden, signed: true })} ({percent(totals.dayPercent)}) since yesterday's close
+            </div>
+            <div className="mt-auto grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line pt-3 sm:grid-cols-4">
+                <Stat label="Total gain">
+                    <span className={tone(totals.gain)}>{money(totals.gain, { hidden, signed: true })}</span>
+                </Stat>
+                <Stat label="Cash">{money(totals.cash, { hidden })}</Stat>
+                <Stat label="Positions">{totals.positions}</Stat>
+                <div className="min-w-0" onMouseDown={(event) => event.stopPropagation()}>
+                    <div className="text-[13px] text-muted">{accounts.length ? "Showing" : "Accounts"}</div>
+                    {accounts.length > 0 ? (
+                        <AccountPicker />
+                    ) : broker.available ? (
+                        <button onClick={connectBrokerage} disabled={connecting} className="text-sm font-semibold text-accent hover:underline disabled:opacity-60">
+                            {connecting ? "Opening SnapTrade…" : "Connect a brokerage"}
+                        </button>
+                    ) : (
+                        <div className="text-xl font-semibold">None linked</div>
+                    )}
+                </div>
+            </div>
         </section>
     );
 }

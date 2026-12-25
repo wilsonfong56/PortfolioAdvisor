@@ -40,7 +40,7 @@ export default function WatchlistWidget({ editing, onHide }) {
                         const quote = quotes[symbol];
                         return (
                             <li key={symbol} className="group flex items-center gap-2 border-b border-line/60 px-3 py-1.5 last:border-0 hover:bg-raised/60">
-                                <button onClick={() => navigate(`/research/${symbol}`)} className="w-16 text-left font-mono font-medium text-fg hover:text-accent">
+                                <button onClick={() => navigate(`/research/${symbol}`)} className="w-16 text-left font-semibold text-fg hover:text-accent">
                                     {symbol}
                                 </button>
                                 <span className="ml-auto text-fg/90">{money(quote?.price)}</span>

@@ -19,7 +19,7 @@ function Row({ label, hint, children }) {
 function Section({ title, children }) {
     return (
         <section className="border-b border-line px-4 py-3 last:border-0">
-            <h3 className="mb-1 text-2xs font-semibold uppercase tracking-wider text-faint">{title}</h3>
+            <h3 className="mb-1 text-xs font-semibold text-muted">{title}</h3>
             {children}
         </section>
     );
