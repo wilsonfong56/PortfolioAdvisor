@@ -82,7 +82,13 @@ def not_configured():
 @broker_routes.get("/status")
 def status():
     credentials = read_broker_cookie() if snaptrade_configured() else None
-    return jsonify(available=snaptrade_configured(), registered=credentials is not None)
+    # The SnapTrade user id (not the secret) lets the owner match this browser to a
+    # row in the SnapTrade dashboard, e.g. to clean up leftover users.
+    return jsonify(
+        available=snaptrade_configured(),
+        registered=credentials is not None,
+        user_id=credentials["user_id"] if credentials else None,
+    )
 
 
 def return_origin():
