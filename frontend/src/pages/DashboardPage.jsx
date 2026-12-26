@@ -16,6 +16,7 @@ import HoldingsWidget from "../widgets/HoldingsWidget.jsx";
 import IndicesWidget from "../widgets/IndicesWidget.jsx";
 import MoversWidget from "../widgets/MoversWidget.jsx";
 import NewsWidget from "../widgets/NewsWidget.jsx";
+import SetupsWidget from "../widgets/SetupsWidget.jsx";
 import SentimentWidget from "../widgets/SentimentWidget.jsx";
 import SummaryWidget from "../widgets/SummaryWidget.jsx";
 import WatchlistWidget from "../widgets/WatchlistWidget.jsx";
@@ -31,7 +32,8 @@ const WIDGETS = {
     allocation: { label: "Allocation", component: AllocationWidget, place: { x: 8, y: 6, w: 4, h: 7 }, min: { minW: 3, minH: 5 } },
     accounts: { label: "Accounts", component: AccountsWidget, place: { x: 8, y: 13, w: 4, h: 6 }, min: { minW: 3, minH: 4 } },
     chart: { label: "Chart", component: ChartWidget, place: { x: 0, y: 19, w: 8, h: 12 }, min: { minW: 4, minH: 7 } },
-    assistant: { label: "Assistant", component: AssistantWidget, place: { x: 8, y: 19, w: 4, h: 12 }, min: { minW: 3, minH: 7 } },
+    setups: { label: "Setups in your holdings", component: SetupsWidget, place: { x: 8, y: 19, w: 4, h: 12 }, min: { minW: 3, minH: 5 } },
+    assistant: { label: "Assistant", component: AssistantWidget, place: { x: 8, y: 31, w: 4, h: 12 }, min: { minW: 3, minH: 7 } },
     watchlist: { label: "Watchlist", component: WatchlistWidget, place: { x: 0, y: 31, w: 3, h: 9 }, min: { minW: 2, minH: 4 } },
     news: { label: "News", component: NewsWidget, place: { x: 3, y: 31, w: 5, h: 9 }, min: { minW: 3, minH: 4 } },
     movers: { label: "Today's movers (%)", component: MoversWidget, place: { x: 8, y: 31, w: 4, h: 6 }, min: { minW: 3, minH: 4 } },

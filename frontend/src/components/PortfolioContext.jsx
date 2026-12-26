@@ -64,7 +64,7 @@ function loadList(key) {
     }
 }
 
-const isStockLike = (holding) => !holding.kind || STOCK_KINDS.includes(holding.kind);
+export const isStockLike = (holding) => !holding.kind || STOCK_KINDS.includes(holding.kind);
 
 // "PLTR $210 Call" plus "Feb 19, 2027" for options; the ticker for everything else.
 export function describeHolding(holding) {
