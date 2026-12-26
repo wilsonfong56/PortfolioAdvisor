@@ -11,6 +11,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from .broker import broker_routes, snaptrade_configured
 from .chat import chat_routes, chat_configured
 from .market import finnhub_configured, market_routes
+from .setups import setups_routes
 from .site_auth import auth_routes, require_sign_in
 
 
@@ -31,6 +32,7 @@ def create_app():
     app.register_blueprint(market_routes, url_prefix="/api")
     app.register_blueprint(broker_routes, url_prefix="/api/broker")
     app.register_blueprint(chat_routes, url_prefix="/api")
+    app.register_blueprint(setups_routes, url_prefix="/api")
 
     @app.get("/api/health")
     def health():

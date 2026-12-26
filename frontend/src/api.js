@@ -52,6 +52,8 @@ export const getNews = (symbol) => request(`/api/news?symbol=${encodeURIComponen
 export const searchSymbols = (query) => request(`/api/search?q=${encodeURIComponent(query)}`);
 export const getCompany = (symbol) => request(`/api/company?symbol=${encodeURIComponent(symbol)}`);
 export const getSentiment = () => request("/api/sentiment");
+export const getSetupChart = (symbol) => request(`/api/setups/chart?symbol=${encodeURIComponent(symbol)}`);
+export const getSetupCases = (symbol) => request(`/api/setups/explain?symbol=${encodeURIComponent(symbol)}`);
 
 export const getBrokerStatus = () => request("/api/broker/status");
 export const startBrokerConnection = () => request("/api/broker/connect", { method: "POST" });

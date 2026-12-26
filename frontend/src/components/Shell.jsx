@@ -1,6 +1,6 @@
 import React, { useContext, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { Eye, EyeOff, Globe2, LayoutDashboard, LineChart, PanelLeftClose, PanelLeftOpen, Settings, Sparkles } from "lucide-react";
+import { CandlestickChart, Eye, EyeOff, Globe2, LayoutDashboard, LineChart, PanelLeftClose, PanelLeftOpen, Settings, Sparkles } from "lucide-react";
 import { useSettings } from "../settings.jsx";
 import ChatPanel from "../chat/ChatPanel.jsx";
 import { useChat } from "../chat/ChatContext.jsx";
@@ -12,6 +12,7 @@ import LogoMark from "./Logo.jsx";
 
 const NAV = [
     { to: "/app", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/setups", label: "Setups", icon: CandlestickChart },
     { to: "/research", label: "Research", icon: LineChart },
     { to: "/markets", label: "Markets", icon: Globe2 },
 ];

@@ -10,6 +10,7 @@ import { SettingsProvider } from "./settings.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
 import LandingPage from "./pages/LandingPage.jsx";
 import MarketsPage from "./pages/MarketsPage.jsx";
+const SetupsPage = React.lazy(() => import("./pages/SetupsPage.jsx"));
 import ResearchPage from "./pages/ResearchPage.jsx";
 
 const AppLayout = () => (
@@ -32,6 +33,8 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                     <Route path="/app" element={<DashboardPage />} />
                     <Route path="/research" element={<ResearchPage />} />
                     <Route path="/research/:symbol" element={<ResearchPage />} />
+                    <Route path="/setups" element={<React.Suspense fallback={null}><SetupsPage /></React.Suspense>} />
+                    <Route path="/setups/:symbol" element={<React.Suspense fallback={null}><SetupsPage /></React.Suspense>} />
                     <Route path="/markets" element={<MarketsPage />} />
                 </Route>
                 {/* Pages from the old layout, now part of the three views above. */}

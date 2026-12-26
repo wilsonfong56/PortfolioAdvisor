@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Empty, Widget } from "../components/ui/index.jsx";
 import { isStockLike } from "../components/PortfolioContext.jsx";
-import { CORTEX_URL, loadCortex } from "../lib/cortex.js";
+import { loadCortex } from "../lib/cortex.js";
 import { usePortfolioRows } from "../lib/portfolio.js";
 
 function shortDate(date) {
@@ -40,9 +40,9 @@ export default function SetupsWidget({ editing, onHide }) {
     }, [rows]);
 
     const footer = (
-        <a href={`${CORTEX_URL}#screener`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-accent hover:underline">
-            Open Cortex
-        </a>
+        <button onClick={() => navigate("/setups")} className="text-sm font-semibold text-accent hover:underline">
+            Charts and cases
+        </button>
     );
 
     let body;
@@ -70,7 +70,7 @@ export default function SetupsWidget({ editing, onHide }) {
                         {hits.map((item) => (
                             <li key={item.symbol} className="py-2 first:pt-0">
                                 <div className="flex items-baseline gap-2">
-                                    <button onClick={() => navigate(`/research/${item.symbol}`)} className="font-semibold text-fg hover:underline" title={`Open ${item.symbol}`}>
+                                    <button onClick={() => navigate(`/setups/${item.symbol}`)} className="font-semibold text-fg hover:underline" title={`Chart and bull/bear case for ${item.symbol}`}>
                                         {item.symbol}
                                     </button>
                                     {item.onlyOptions && <span className="text-xs text-muted">via your options</span>}
